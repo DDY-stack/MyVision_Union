@@ -1,0 +1,121 @@
+<UserControl x:Class="MyVision.RegionConfigView.RegionConfigView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:MyVision.RegionConfigView"
+             xmlns:mywindow="clr-namespace:MyVision.Views"
+             xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:prism="http://prismlibrary.com/"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:md="clr-namespace:MyVision.Models"
+             mc:Ignorable="d" Width="800" Height="800"
+             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="500"/>
+            <ColumnDefinition/>
+        </Grid.ColumnDefinitions>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="auto"/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+            <Border CornerRadius="10" BorderThickness="2" BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"  Margin="10"
+                    Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}">
+                <TextBlock Text="{Binding RegionInfo.Name}" HorizontalAlignment="Center" FontSize="20"
+                           Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
+            </Border>
+            <mywindow:MyHSmartWindowControlWPF  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Grid.Row="1" Margin="10">
+                <i:Interaction.Triggers>
+                    <i:EventTrigger EventName="PreviewMouseRightButtonDown">
+                        <prism:InvokeCommandAction Command="{Binding HalconWindowInfo.PreviewMouseRightButtonDownCmd}" CommandParameter="{Binding}"/>
+                    </i:EventTrigger>
+                </i:Interaction.Triggers>
+                <mywindow:MyHSmartWindowControlWPF.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="加载图片" Command="{Binding HalconWindowInfo.LoadImageCmd}"/>
+                        <MenuItem Header="绘制ROI">
+                            <MenuItem Header="绘制矩形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="r1"></MenuItem>
+                            <MenuItem Header="绘制仿射矩形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="r2"></MenuItem>
+                            <MenuItem Header="绘制圆形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="c"></MenuItem>
+                            <MenuItem Header="绘制椭圆" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="e"></MenuItem>
+                            <MenuItem Header="绘制多边形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="x"></MenuItem>
+                        </MenuItem>
+                        <MenuItem Header="绘制屏蔽ROI">
+                            <MenuItem Header="绘制矩形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_r1"></MenuItem>
+                            <MenuItem Header="绘制仿射矩形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_r2"></MenuItem>
+                            <MenuItem Header="绘制圆形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_c"></MenuItem>
+                            <MenuItem Header="绘制椭圆" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_e"></MenuItem>
+                            <MenuItem Header="绘制多边形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_x"></MenuItem>
+                            <MenuItem Header="显示屏蔽区域" Command="{Binding DrawReduceRegionCmd}" CommandParameter="_x"></MenuItem>
+                        </MenuItem>
+                        <MenuItem Header="保存">
+                            <MenuItem Header="保存图片" Command="{Binding HalconWindowInfo.SaveImgCmd}"></MenuItem>
+                            <MenuItem Header="保存屏蔽区域" Command="{Binding HalconWindowInfo.SaveReduceRegionCmd}"></MenuItem>
+                            <MenuItem Header="保存模板" Command="{Binding HalconWindowInfo.SaveShapeModelCmd}"></MenuItem>
+                        </MenuItem>
+                        <MenuItem Header="清除">
+                            <MenuItem Header="清除当前ROI" Command="{Binding HalconWindowInfo.ClearSelectRoiCmd}"></MenuItem>
+                            <MenuItem Header="清空ROI" Command="{Binding HalconWindowInfo.ClearAllRoiCmd}"></MenuItem>
+                            <MenuItem Header="清空窗口" Command="{Binding HalconWindowInfo.ClearAllCmd}"></MenuItem>
+                            <MenuItem Header="删除屏蔽区域" Command="{Binding ClearReduceRegionCmd}"></MenuItem>
+                        </MenuItem>
+                    </ContextMenu>
+                </mywindow:MyHSmartWindowControlWPF.ContextMenu>
+            </mywindow:MyHSmartWindowControlWPF>
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Orientation="Horizontal" Margin="5" Grid.Row="1">
+                <Label Content="行:" Foreground="LawnGreen"  Background="Transparent"  BorderThickness="0"></Label>
+                <TextBlock Text="{Binding HalconWindowInfo.ShowRow}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                <Label Content="列:" Foreground="LawnGreen" Background="Transparent"  BorderThickness="0"></Label>
+                <TextBlock Text="{Binding HalconWindowInfo.ShowCol}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                <Label Content="|R:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>
+                <TextBlock Text="{Binding HalconWindowInfo.ShowR}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                <Label Content="G:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>
+                <TextBlock Text="{Binding HalconWindowInfo.ShowG}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                <Label Content="B:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>
+                <TextBlock Text="{Binding HalconWindowInfo.ShowB}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+            </StackPanel>
+        </Grid>
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="auto"/>
+                <RowDefinition Height="auto"/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal">
+                <hc:TextBox hc:TitleElement.TitleWidth="70" hc:TitleElement.Title="图片id：" hc:TitleElement.TitlePlacement="Left" 
+                            Margin="10" Width="200" HorizontalAlignment="Left" Text="{Binding IndexStr}"
+                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+                <Button Content="个性化" Command="{Binding PersonalizationCmd}"
+                        Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"></Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Grid.Row="1">
+                <hc:ComboBox hc:TitleElement.TitleWidth="70" hc:TitleElement.Title="视觉工具：" hc:TitleElement.TitlePlacement="Left" 
+                             Width="200" Margin="10" SelectedIndex="{Binding RegionInfo.ModeIndex}" 
+                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="Height" Value="30"></Setter>
+                            <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                    <ComboBoxItem Content="图片采集"></ComboBoxItem>
+                    <ComboBoxItem Content="模型推理"></ComboBoxItem>
+                    <ComboBoxItem Content="模板匹配"></ComboBoxItem>
+                    <ComboBoxItem Content="脚本函数"></ComboBoxItem>
+                    <ComboBoxItem Content="图像差分"></ComboBoxItem>
+                    <ComboBoxItem Content="AI抓边"></ComboBoxItem>
+                </hc:ComboBox>
+                <CheckBox Content="运行" IsChecked="{Binding RegionInfo.IsRun}"
+                          Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                          Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
+            </StackPanel>
+            <ContentControl Grid.Row="2" prism:RegionManager.RegionName="ModeRegion"/>
+        </Grid>
+    </Grid>
+</UserControl>

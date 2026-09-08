@@ -1,0 +1,126 @@
+﻿<UserControl x:Class="MyVision.RegionConfigView.LabelInfoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:MyVision.RegionConfigView"
+             xmlns:prism="http://prismlibrary.com/"
+             xmlns:md="clr-namespace:MyVision.Models"
+             mc:Ignorable="d" Width="1000"
+             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.5*" />
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="2*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Margin="5" VerticalAlignment="Center" FontWeight="Bold" Text="名称" 
+                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <TextBlock Grid.Column="1" Margin="5" VerticalAlignment="Center" FontWeight="Bold" Text="映射名称" 
+                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <TextBlock Grid.Column="2" Margin="5" VerticalAlignment="Center" FontWeight="Bold" Text="置信度" 
+                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <TextBlock Grid.Column="3" Margin="5" VerticalAlignment="Center" FontWeight="Bold" Text="长度阈值（对角线）" 
+                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <TextBlock Grid.Column="4" Margin="5" VerticalAlignment="Center" FontWeight="Bold" Text="面积阈值（标注框）"
+                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <TextBlock Grid.Column="5" Margin="5" VerticalAlignment="Center" FontWeight="Bold" Text="面积阈值（分割模型）"
+                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+        </Grid>
+        <Border BorderThickness="1" BorderBrush="White" Grid.Row="1">
+            <ItemsControl ItemsSource="{Binding LabelInfoList}">
+                <ItemsControl.Template>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <ScrollViewer x:Name="ScrollViewer" Padding="{TemplateBinding Padding}" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Auto">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ItemsControl.Template>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="1" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.5*" />
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="2*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Margin="5,0" VerticalAlignment="Center" Text="{Binding Name}"
+                                           Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                           Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <Grid Grid.Column="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Margin="5,0" Text="{Binding LabelName}"
+                                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <CheckBox Grid.Column="1" Margin="0,0,10,0" IsChecked="{Binding IsDraw}" Content="显示"
+                                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
+                                </Grid>
+                                <TextBox Grid.Column="2" Margin="5,0" Text="{Binding Confidence}" 
+                                         Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                         Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <Grid Grid.Column="3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Margin="5,0" Text="{Binding LengthThreshold}" 
+                                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <CheckBox Grid.Column="1" Margin="0,0,10,0" IsChecked="{Binding IsLengthThreshold}"
+                                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
+                                </Grid>
+                                <Grid Grid.Column="4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Margin="5,0" Text="{Binding AreaThreshold}" 
+                                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <CheckBox Grid.Column="1" Margin="0,0,10,0" IsChecked="{Binding IsAreaThreshold}"
+                                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
+                                </Grid>
+                                <Grid Grid.Column="5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Margin="5,0" Text="{Binding SegAreaThreshold}" 
+                                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <CheckBox Grid.Column="1" Margin="0,0,10,0" IsChecked="{Binding IsSegAreaThreshold}"
+                                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+    </Grid>
+</UserControl>

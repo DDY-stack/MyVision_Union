@@ -1,387 +1,289 @@
-﻿using System;
+using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 
 namespace MyLibrary0
 {
-    public class TcpServerHelper
-    {
-        #region 私有字段
-        private TcpListener _tcpListener;
-        private bool _isRunning;
-        private readonly object _clientLock = new object();
-        private readonly List<TcpClient> _connectedClients = new List<TcpClient>();
-        private CancellationTokenSource _cancellationTokenSource;
-        #endregion
 
-        #region 公共属性
+    /// <summary>
+    /// 高并发稳定 TCP 服务端
+    /// </summary>
+    public class TcpServerHelper : IDisposable
+    {
+        private readonly TcpListener _tcpListener;
+        public readonly ConcurrentDictionary<TcpClientSession, byte> _activeSessions = new();
+        private CancellationTokenSource _cts;
+        private Task _acceptTask;
+        private readonly Channel<TcpRequestContext> _requestChannel = Channel.CreateUnbounded<TcpRequestContext>();
+
         /// <summary>
-        /// 监听的IP地址
+        /// IP地址
         /// </summary>
         public IPAddress IpAddress { get; }
-
         /// <summary>
-        /// 监听的端口号
+        /// 端口号
         /// </summary>
         public int Port { get; }
-
         /// <summary>
-        /// 当前连接的客户端数量
+        /// 运行状态
         /// </summary>
-        public int ConnectedClientCount
-        {
-            get
-            {
-                lock (_clientLock)
-                {
-                    return _connectedClients.Count;
-                }
-            }
-        }
+        public bool IsRunning { get; private set; }
 
-        /// <summary>
-        /// 服务是否正在运行
-        /// </summary>
-        public bool IsRunning => _isRunning;
-        #endregion
-
-        #region 事件定义
-        /// <summary>
-        /// 服务启动事件
-        /// </summary>
         public event Action ServerStarted;
-
-        /// <summary>
-        /// 服务停止事件
-        /// </summary>
         public event Action ServerStopped;
-
-        /// <summary>
-        /// 客户端连接事件
-        /// </summary>
-        public event Action<TcpClient> ClientConnected;
-
-        /// <summary>
-        /// 客户端断开连接事件
-        /// </summary>
-        public event Action<TcpClient> ClientDisconnected;
-
-        /// <summary>
-        /// 收到数据事件
-        /// </summary>
-        public event Action<TcpClient, string> DataReceived;
-
-        /// <summary>
-        /// 错误发生事件
-        /// </summary>
         public event Action<Exception> ErrorOccurred;
-        #endregion
+        public event EventHandler<TcpRequestContext> OnNewRequestReceived;
 
-        #region 构造函数
-        /// <summary>
-        /// 初始化TCP服务端工具类
-        /// </summary>
-        /// <param name="ipAddress">监听的IP地址</param>
-        /// <param name="port">监听的端口号</param>
+        public TcpServerHelper(int port) : this(IPAddress.Any, port) { }
         public TcpServerHelper(IPAddress ipAddress, int port)
         {
-            IpAddress = ipAddress ?? throw new ArgumentNullException(nameof(ipAddress));
-            if (port < 1 || port > 65535)
-                throw new ArgumentOutOfRangeException(nameof(port), "端口号必须在1-65535之间");
-
+            IpAddress = ipAddress;
             Port = port;
+            _tcpListener = new TcpListener(IpAddress, Port);
         }
 
-        /// <summary>
-        /// 初始化TCP服务端工具类，监听所有网络接口
-        /// </summary>
-        /// <param name="port">监听的端口号</param>
-        public TcpServerHelper(int port) : this(IPAddress.Any, port) { }
-        #endregion
-
-        #region 公共方法
-        /// <summary>
-        /// 启动TCP服务
-        /// </summary>
         public void Start()
         {
-            if (_isRunning)
-                throw new InvalidOperationException("服务已经在运行中");
+            if (IsRunning) return;
 
-            try
-            {
-                _isRunning = true;
-                _cancellationTokenSource = new CancellationTokenSource();
-                _tcpListener = new TcpListener(IpAddress, Port);
-                _tcpListener.Start();
+            _cts = new CancellationTokenSource();
+            _tcpListener.Start();
+            IsRunning = true;
 
-                // 启动接受客户端连接的任务
-                Task.Run(AcceptClientsAsync, _cancellationTokenSource.Token);
+            _acceptTask = Task.Run(() => AcceptLoopAsync(_cts.Token));
+            Task.Run(() => ProcessRequestsAsync(_cts.Token));
 
-                ServerStarted?.Invoke();
-            }
-            catch (Exception ex)
-            {
-                _isRunning = false;
-                ErrorOccurred?.Invoke(ex);
-                throw;
-            }
+            ServerStarted?.Invoke();
         }
 
-        /// <summary>
-        /// 停止TCP服务
-        /// </summary>
         public void Stop()
         {
-            if (!_isRunning)
-                return;
+            if (!IsRunning) return;
 
+            IsRunning = false;
+            _cts.Cancel();
+
+            try { _tcpListener.Stop(); } catch { }
+
+            foreach (var session in _activeSessions.Keys)
+            {
+                session.Close();
+            }
+            _activeSessions.Clear();
+
+            ServerStopped?.Invoke();
+        }
+
+        internal void ReportError(Exception ex) => ErrorOccurred?.Invoke(ex);
+
+        private async Task AcceptLoopAsync(CancellationToken token)
+        {
             try
             {
-                _isRunning = false;
-                _cancellationTokenSource?.Cancel();
-                _tcpListener?.Stop();
-
-                // 关闭所有客户端连接
-                CloseAllClients();
-
-                ServerStopped?.Invoke();
+                while (!token.IsCancellationRequested)
+                {
+                    var client = await _tcpListener.AcceptTcpClientAsync(token);
+                    var session = new TcpClientSession(this, client);
+                    _activeSessions.TryAdd(session, 0);
+                    _ = HandleSessionAsync(session, token);
+                }
             }
+            catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                ErrorOccurred?.Invoke(ex);
-            }
-            finally
-            {
-                _cancellationTokenSource?.Dispose();
-                _tcpListener = null;
+                if (IsRunning) ReportError(ex);
             }
         }
 
-        /// <summary>
-        /// 向指定客户端发送数据
-        /// </summary>
-        /// <param name="client">目标客户端</param>
-        /// <param name="data">要发送的数据</param>
-        public void SendData(TcpClient client, string data)
+        private async Task HandleSessionAsync(TcpClientSession session, CancellationToken token)
         {
-            if (client == null)
-                throw new ArgumentNullException(nameof(client));
-            if (string.IsNullOrEmpty(data))
-                throw new ArgumentException("发送的数据不能为空", nameof(data));
-            if (!client.Connected)
-                throw new InvalidOperationException("客户端未连接");
-
-            try
+            using (session)
             {
-                byte[] bytes = Encoding.UTF8.GetBytes(data);
-                NetworkStream stream = client.GetStream();
-                stream.Write(bytes, 0, bytes.Length);
-            }
-            catch (Exception ex)
-            {
-                ErrorOccurred?.Invoke(ex);
-                throw;
-            }
-        }
+                var stream = session.Client.GetStream();
+                byte[] headerBuffer = new byte[6];
 
-        /// <summary>
-        /// 向所有连接的客户端发送数据
-        /// </summary>
-        /// <param name="data">要发送的数据</param>
-        public void SendToAllClients(string data)
-        {
-            if (string.IsNullOrEmpty(data))
-                throw new ArgumentException("发送的数据不能为空", nameof(data));
-
-            List<TcpClient> clientsCopy;
-            lock (_clientLock)
-            {
-                clientsCopy = new List<TcpClient>(_connectedClients);
-            }
-
-            foreach (var client in clientsCopy)
-            {
                 try
                 {
-                    if (client.Connected)
+                    while (session.Client.Connected && !token.IsCancellationRequested)
                     {
-                        SendData(client, data);
+                        // 等下一包头不超时：短连接由 SendResponseAsync(closeAfterSend:true) 回完后关连接；
+                        // 长连接保持读循环。回退长连接时把 header 超时改回 30000 即可回到「空闲 30 秒断」。
+                        bool readHeader = await ReadExactlyAsync(stream, headerBuffer, 6, Timeout.Infinite, token);
+                        if (!readHeader) break;
+
+                        int bodyLength = BitConverter.ToInt32(headerBuffer, 2);
+                        if (bodyLength <= 0 || bodyLength > 1024 * 1024 * 10) break;
+
+                        byte[] bodyBuffer = new byte[bodyLength];
+                        bool readBody = await ReadExactlyAsync(stream, bodyBuffer, bodyLength, 30000, token);
+                        if (!readBody) break;
+
+                        string message = Encoding.UTF8.GetString(bodyBuffer);
+                        var context = new TcpRequestContext(session, message);
+
+                        // 放入队列，由专门处理线程处理
+                        await _requestChannel.Writer.WriteAsync(context, token);
                     }
                 }
                 catch (Exception ex)
                 {
-                    ErrorOccurred?.Invoke(ex);
+                    if (!IsExpectedDisconnect(ex))
+                        ReportError(ex);
+                }
+                finally
+                {
+                    _activeSessions.TryRemove(session, out _);
                 }
             }
         }
 
-        /// <summary>
-        /// 关闭指定客户端连接
-        /// </summary>
-        /// <param name="client">要关闭的客户端</param>
-        public void CloseClient(TcpClient client)
+        private async Task ProcessRequestsAsync(CancellationToken token)
         {
-            if (client == null)
-                return;
-
-            try
-            {
-                client.Close();
-            }
-            catch (Exception ex)
-            {
-                ErrorOccurred?.Invoke(ex);
-            }
-            finally
-            {
-                RemoveClient(client);
-            }
-        }
-
-        /// <summary>
-        /// 关闭所有客户端连接
-        /// </summary>
-        public void CloseAllClients()
-        {
-            List<TcpClient> clientsCopy;
-            lock (_clientLock)
-            {
-                clientsCopy = new List<TcpClient>(_connectedClients);
-                _connectedClients.Clear();
-            }
-
-            foreach (var client in clientsCopy)
+            await foreach (var context in _requestChannel.Reader.ReadAllAsync(token))
             {
                 try
                 {
-                    client?.Dispose();
-                    ClientDisconnected?.Invoke(client);
+                    OnNewRequestReceived?.Invoke(this, context);
                 }
                 catch (Exception ex)
                 {
-                    ErrorOccurred?.Invoke(ex);
+                    ReportError(ex);
                 }
             }
         }
-        #endregion
 
-        #region 私有方法
-        /// <summary>
-        /// 异步接受客户端连接
-        /// </summary>
-        private async Task AcceptClientsAsync()
+        private async Task<bool> ReadExactlyAsync(NetworkStream stream, byte[] buffer, int count, int timeoutMs, CancellationToken token)
         {
+            int totalRead = 0;
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            if (timeoutMs > 0)
+                cts.CancelAfter(timeoutMs);
+
             try
             {
-                while (_isRunning && !_cancellationTokenSource.Token.IsCancellationRequested)
+                while (totalRead < count)
                 {
-                    // 等待客户端连接
-                    TcpClient client = await _tcpListener.AcceptTcpClientAsync();
-
-                    // 添加客户端到连接列表
-                    AddClient(client);
-
-                    // 触发客户端连接事件
-                    ClientConnected?.Invoke(client);
-
-                    // 启动处理客户端通信的任务
-                    _ = HandleClientCommunicationAsync(client, _cancellationTokenSource.Token);
+                    int read = await stream.ReadAsync(buffer, totalRead, count - totalRead, cts.Token);
+                    if (read == 0) return false;
+                    totalRead += read;
                 }
+                return true;
             }
-            catch (OperationCanceledException)
-            {
-                // 预期的取消操作，不视为错误
-            }
-            catch (Exception ex)
-            {
-                if (_isRunning) // 如果服务仍在运行，则报告错误
-                {
-                    ErrorOccurred?.Invoke(ex);
-                }
-            }
+            catch (OperationCanceledException) { return false; }
+            catch (Exception) { throw; }
         }
 
-        /// <summary>
-        /// 处理客户端通信
-        /// </summary>
-        private async Task HandleClientCommunicationAsync(TcpClient client, CancellationToken cancellationToken)
+        internal static bool IsExpectedDisconnect(Exception ex)
         {
-            NetworkStream stream = null;
-            try
+            if (ex is ObjectDisposedException) return true;
+            if (ex is IOException ioEx && ioEx.InnerException is SocketException se)
             {
-                stream = client.GetStream();
-                byte[] buffer = new byte[1024];
-                int bytesRead;
-
-                while (_isRunning && !cancellationToken.IsCancellationRequested && client.Connected)
-                {
-                    // 异步读取数据
-                    bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
-                    if (bytesRead == 0)
-                        break; // 客户端断开连接
-
-                    // 转换为字符串并触发数据接收事件
-                    string data = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                    DataReceived?.Invoke(client, data);
-                }
+                return se.SocketErrorCode == SocketError.ConnectionReset ||
+                       se.SocketErrorCode == SocketError.ConnectionAborted ||
+                       se.SocketErrorCode == SocketError.OperationAborted;
             }
-            catch (OperationCanceledException)
+            if (ex is SocketException socketEx)
             {
-                // 预期的取消操作，不视为错误
+                return socketEx.SocketErrorCode == SocketError.ConnectionReset ||
+                       socketEx.SocketErrorCode == SocketError.ConnectionAborted ||
+                       socketEx.SocketErrorCode == SocketError.OperationAborted;
             }
-            catch (Exception ex)
-            {
-                if (_isRunning) // 如果服务仍在运行，则报告错误
-                {
-                    ErrorOccurred?.Invoke(ex);
-                }
-            }
-            finally
-            {
-                stream?.Dispose();
-                CloseClient(client);
-            }
+            return false;
         }
 
-        /// <summary>
-        /// 添加客户端到连接列表
-        /// </summary>
-        private void AddClient(TcpClient client)
-        {
-            lock (_clientLock)
-            {
-                _connectedClients.Add(client);
-            }
-        }
-
-        /// <summary>
-        /// 从连接列表移除客户端
-        /// </summary>
-        private void RemoveClient(TcpClient client)
-        {
-            lock (_clientLock)
-            {
-                if (_connectedClients.Remove(client))
-                {
-                    ClientDisconnected?.Invoke(client);
-                }
-            }
-        }
-        #endregion
-
-        #region 释放资源
-        /// <summary>
-        /// 释放资源
-        /// </summary>
         public void Dispose()
         {
             Stop();
+            _cts?.Dispose();
         }
-        #endregion
+    }
+
+    public class TcpClientSession : IDisposable
+    {
+        private readonly TcpServerHelper _server;
+        private readonly SemaphoreSlim _sendLock = new(1, 1);
+        private int _isClosed;
+
+        public TcpClient Client { get; }
+
+        public TcpClientSession(TcpServerHelper server, TcpClient client)
+        {
+            _server = server;
+            Client = client;
+        }
+
+        public async Task SendAsync(string data)
+        {
+            if (_isClosed == 1 || !Client.Connected) return;
+
+            await _sendLock.WaitAsync();
+            try
+            {
+                if (_isClosed == 1 || !Client.Connected) return;
+
+                byte[] payload = Encoding.UTF8.GetBytes(data);
+                byte[] header1 = BitConverter.GetBytes((ushort)1);
+                byte[] header2 = BitConverter.GetBytes(payload.Length);
+                byte[] packet = new byte[header1.Length + header2.Length + payload.Length];
+
+                Array.Copy(header1, 0, packet, 0, header1.Length);
+                Array.Copy(header2, 0, packet, header1.Length, header2.Length);
+                Array.Copy(payload, 0, packet, header1.Length + header2.Length, payload.Length);
+
+                var stream = Client.GetStream();
+                await stream.WriteAsync(packet, 0, packet.Length);
+            }
+            catch (Exception ex)
+            {
+                if (!TcpServerHelper.IsExpectedDisconnect(ex))
+                    _server.ReportError(ex);
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
+        }
+
+        public void Close()
+        {
+            if (Interlocked.Exchange(ref _isClosed, 1) == 0)
+            {
+                try { Client.Close(); } catch { }
+                _sendLock.Dispose();
+            }
+        }
+
+        public void Dispose() => Close();
+    }
+
+    public class TcpRequestContext
+    {
+        private readonly TcpClientSession _session;
+        public string RequestMessage { get; }
+        public DateTime RequestTime { get; }
+        public string RequestId { get; }
+        public TcpClient Client => _session.Client;
+
+        public TcpRequestContext(TcpClientSession session, string message)
+        {
+            _session = session;
+            RequestMessage = message;
+            RequestTime = DateTime.Now;
+            RequestId = Guid.NewGuid().ToString("N");
+        }
+
+        public async Task SendResponseAsync(string responseData, bool closeAfterSend = false)
+        {
+            await _session.SendAsync(responseData);
+            // 短连接：回完即关。长连接：closeAfterSend=false，会话保持。回退长连接时调用处不要传 true 以外的逻辑即可。
+            if (closeAfterSend) _session.Close();
+        }
     }
 }

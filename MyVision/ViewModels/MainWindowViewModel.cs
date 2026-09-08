@@ -1,17 +1,18 @@
-﻿using Prism.Commands;
+﻿using MyVision.Models;
+using Prism.Commands;
 using Prism.Mvvm;
 using Prism.Regions;
 using Prism.Services.Dialogs;
 using System;
+using System.Diagnostics;
 using System.IO;
-using MyVision.Models;
 using System.Windows;
 
 namespace MyVision.ViewModels
 {
     public class MainWindowViewModel : BindableBase
     {
-        private string _title = "MyVision V1.0";
+        private string _title = "MyVision V0.6.9";
         public string Title
         {
             get { return _title; }
@@ -27,6 +28,8 @@ namespace MyVision.ViewModels
         public DelegateCommand OpenScannerViewCmd { get; set; }
         public DelegateCommand OpenCameraWindowCmd { get; set; }
         public DelegateCommand<string> OpenDialogCmd { get; set; }
+        public DelegateCommand BackupCmd { get; set; }
+        public DelegateCommand OpenLogCmd { get; set; }
 
         public MainWindowViewModel(IRegionManager regionManager,
             IDialogService dialogService,
@@ -36,9 +39,16 @@ namespace MyVision.ViewModels
             this.dialogService = dialogService;
             this._dialogCacheService = dialogCacheService;
 
+
+            GlobalData.Instance.ApplyTheme();
+
             EventLoadedCmd = new DelegateCommand(() =>
             {
                 var dirPath = $"{AppDomain.CurrentDomain.BaseDirectory}Config";
+                if (!Directory.Exists(dirPath))
+                {
+                    Directory.CreateDirectory(dirPath);
+                }
                 string[] directories = Directory.GetDirectories(dirPath);
                 GlobalData.Instance.ProjectList.Clear();
                 foreach (var item in directories)
@@ -58,6 +68,20 @@ namespace MyVision.ViewModels
             OpenCameraWindowCmd = new DelegateCommand(() =>
             {
                 _dialogCacheService.Show("CameraView", "hide");
+            });
+            OpenLogCmd = new DelegateCommand(() =>
+            {
+                try
+                {
+                    Process p = new Process();
+                    p.StartInfo.UseShellExecute = true;
+                    p.StartInfo.FileName = $"{AppDomain.CurrentDomain.BaseDirectory}Logs";
+                    p.Start();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(ex.Message);
+                }
             });
         }
         void OpenDialog(string ViewName)

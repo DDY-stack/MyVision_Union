@@ -1,0 +1,86 @@
+<UserControl x:Class="MyVision.RegionConfigView.HrnetView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:md="clr-namespace:MyVision.Models"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:mat="http://materialdesigninxaml.net/winfx/xaml/themes"
+             mc:Ignorable="d"
+             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="10">
+                <hc:TextBox hc:TitleElement.Title="模型名称：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                            Width="200" Text="{Binding RegionInfo.DeepLearningInfo.ModelName}"
+                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+                <Button Command="{Binding LoadModelCmd}" Width="25" Height="25" Margin="10,0"
+                        ToolTip="选择模型" Style="{StaticResource MaterialDesignIconButton}"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                    <mat:PackIcon Kind="Folder" Width="20" Height="20"/>
+                </Button>
+            </StackPanel>
+            <hc:TextBox hc:TitleElement.Title="滑窗重叠：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                        Width="200" Margin="10" HorizontalAlignment="Left"
+                        Text="{Binding Hrnet.TileOverlap}"
+                        ToolTip="tile_overlap，滑窗重叠像素"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+            <hc:TextBox hc:TitleElement.Title="搜索下采样：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                        Width="200" Margin="10" HorizontalAlignment="Left"
+                        Text="{Binding Hrnet.TraceScale}"
+                        ToolTip="trace_scale，路径搜索下采样倍数"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+            <hc:TextBox hc:TitleElement.Title="精修半径：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                        Width="200" Margin="10" HorizontalAlignment="Left"
+                        Text="{Binding Hrnet.RefineRadius}"
+                        ToolTip="refine_radius，热图山脊精修半径"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+            <hc:TextBox hc:TitleElement.Title="曲线平滑：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                        Width="200" Margin="10" HorizontalAlignment="Left"
+                        Text="{Binding Hrnet.CurveSmoothness}"
+                        ToolTip="curve_smoothness，最终曲线平滑强度"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+            <hc:TextBox hc:TitleElement.Title="曲线点数：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                        Width="200" Margin="10" HorizontalAlignment="Left"
+                        Text="{Binding Hrnet.OutputPoints}"
+                        ToolTip="output_points，最终曲线点数"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+            <hc:ComboBox hc:TitleElement.Title="曲线类型：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                         Width="200" Margin="10" HorizontalAlignment="Left"
+                         SelectedIndex="{Binding Hrnet.CurveTypeIndex}"
+                         Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                         Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <ComboBoxItem Content="自动判断"/>
+                <ComboBoxItem Content="开放曲线"/>
+                <ComboBoxItem Content="闭合曲线"/>
+            </hc:ComboBox>
+            <CheckBox Content="异常时自动融合补救" Margin="10" IsChecked="{Binding Hrnet.AutoRescue}"
+                      Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <hc:TextBox hc:TitleElement.Title="续线弱步数：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                        Width="200" Margin="10" HorizontalAlignment="Left"
+                        Text="{Binding Hrnet.RidgeMaxWeakSteps}"
+                        ToolTip="续线最大弱响应步数"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+            <hc:TextBox hc:TitleElement.Title="续线转角：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                        Width="200" Margin="10" HorizontalAlignment="Left"
+                        Text="{Binding Hrnet.RidgeMaxTurnDeg}"
+                        ToolTip="续线单步最大转角"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+            <hc:TextBox hc:TitleElement.Title="续线前瞻：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                        Width="200" Margin="10" HorizontalAlignment="Left"
+                        Text="{Binding Hrnet.RidgeLookAhead}"
+                        ToolTip="续线前方观察距离"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

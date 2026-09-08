@@ -1,4 +1,6 @@
-﻿using MyVision.Models.Structures;
+﻿using Models.Structures;
+using MyVision.Models.Structures;
+using MyVision.Models.Tools;
 using Prism.Mvvm;
 using System;
 using System.Collections.Generic;
@@ -13,7 +15,7 @@ namespace MyVision.Models
     {
         private ObservableCollection<LocalizationCellInfo> localizationCellInfos = new ObservableCollection<LocalizationCellInfo>();
         /// <summary>
-        /// 定位结构集合
+        /// 检测单元集合
         /// </summary>
         public ObservableCollection<LocalizationCellInfo> LocalizationCellInfos
         {
@@ -31,14 +33,15 @@ namespace MyVision.Models
             set { SetProperty(ref needOpenedCameraList, value); }
         }
 
-        private int windowColNums = 3;
+        private HDevProgramInfo hDevProgramInfo = new HDevProgramInfo();
         /// <summary>
-        /// 窗口列数
+        /// 项目脚本
         /// </summary>
-        public int WindowColNums
+        public HDevProgramInfo HDevProgramInfo
         {
-            get { return windowColNums; }
-            set { SetProperty(ref windowColNums, value); }
+            get { return hDevProgramInfo; }
+            set { SetProperty(ref hDevProgramInfo, value); }
         }
+
     }
 }

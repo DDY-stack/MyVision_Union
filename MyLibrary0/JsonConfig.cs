@@ -27,7 +27,7 @@ namespace MyLibrary0
         /// <param name="obj"></param>
         static public void Save<T>(T obj, string filename = "config")
         {
-            string _filePath = Directory.GetCurrentDirectory() + $"\\Config\\{filename}.json";
+            string _filePath = AppDomain.CurrentDomain.BaseDirectory + $"\\Config\\{filename}.json";
             FileInfo fi = new FileInfo(_filePath);
             if (!Directory.Exists(fi.DirectoryName))
             {
@@ -57,7 +57,7 @@ namespace MyLibrary0
         /// <exception cref="FileNotFoundException"></exception>
         static public T Read<T>(string filename = "config") where T : class, new()
         {
-            string _filePath = Directory.GetCurrentDirectory() + $"\\Config\\{filename}.json";
+            string _filePath = AppDomain.CurrentDomain.BaseDirectory + $"\\Config\\{filename}.json";
             if (!File.Exists(_filePath))
             {
                 return default;

@@ -1,0 +1,4 @@
+# 视觉工具
+RegionManagerView里的TabControl记得添加
+RegionConfigViewModel中CreateDic记得添加
+RegionConfigView的ComboBox记得添加

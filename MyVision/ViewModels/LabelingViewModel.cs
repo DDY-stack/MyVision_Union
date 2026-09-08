@@ -4,9 +4,9 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace MyVision.Models.Structures
+namespace MyVision.ViewModels
 {
-    public class RoiInfo
+    public class LabelingViewModel
     {
     }
 }

@@ -1,0 +1,39 @@
+<UserControl x:Class="MyVision.Views.CellNameEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="clr-namespace:MyVision.Models"
+             Cursor="IBeam"
+             MouseDoubleClick="CellName_MouseDoubleClick">
+    <Grid>
+        <TextBlock x:Name="CellNameText"
+                   Text="{Binding CellName}"
+                   HorizontalAlignment="Center"
+                   FontWeight="Bold"
+                   FontSize="20"
+                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+        <Popup x:Name="NameEditPopup"
+               Placement="Bottom"
+               PlacementTarget="{Binding ElementName=CellNameText}"
+               StaysOpen="True"
+               AllowsTransparency="True">
+            <Border Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"
+                    BorderBrush="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="6"
+                    MinWidth="200">
+                <TextBox x:Name="NameEditBox"
+                         MinWidth="188"
+                         Height="36"
+                         FontSize="18"
+                         FontWeight="Bold"
+                         Padding="4,2"
+                         VerticalContentAlignment="Center"
+                         Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                         Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"
+                         PreviewKeyDown="NameEditBox_PreviewKeyDown"
+                         LostFocus="NameEditBox_LostFocus"/>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

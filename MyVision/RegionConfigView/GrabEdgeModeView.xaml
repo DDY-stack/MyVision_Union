@@ -1,0 +1,89 @@
+<UserControl x:Class="MyVision.RegionConfigView.GrabEdgeModeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:MyVision.RegionConfigView"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:mat="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:md="clr-namespace:MyVision.Models"
+             xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:prism="http://prismlibrary.com/"
+             mc:Ignorable="d" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+    <Grid>
+        <StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="10">
+                <hc:ComboBox hc:TitleElement.TitlePlacement="Left" hc:TitleElement.Title="处理器：" hc:TitleElement.TitleWidth="70"
+                             Width="200" ItemsSource="{Binding Processors}" DisplayMemberPath="Name" SelectedValuePath="Value"
+                             SelectedValue="{Binding RegionInfo.DeepLearningInfo.Processor}"
+                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <Setter Property="Height" Value="30"></Setter>
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                </hc:ComboBox>
+                <Button Command="{Binding ReloadProcessorsCmd}" Width="25" Height="25" Margin="10,0"
+                        ToolTip="刷新" Style="{StaticResource MaterialDesignIconButton}"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                    <mat:PackIcon Kind="Reload"  Width="20" Height="20"/>
+                </Button>
+            </StackPanel>
+            <hc:ComboBox hc:TitleElement.Title="线程数量：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                         Width="200" Margin="10" HorizontalAlignment="Left"
+                         SelectedIndex="{Binding RegionInfo.DeepLearningInfo.IntraOpNumThreads}" ItemsSource="{Binding ThreadsNum}"
+                         Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                         Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <ComboBox.ItemContainerStyle>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <Setter Property="Height" Value="30"></Setter>
+                    </Style>
+                </ComboBox.ItemContainerStyle>
+            </hc:ComboBox>
+            <hc:ComboBox hc:TitleElement.Title="图片插值：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                         Width="200" Margin="10" HorizontalAlignment="Left" SelectedIndex="{Binding RegionInfo.DeepLearningInfo.Interpolation}"
+                         Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                         Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <ComboBox.ItemContainerStyle>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <Setter Property="Height" Value="30"></Setter>
+                    </Style>
+                </ComboBox.ItemContainerStyle>
+                <ComboBoxItem Content="最近邻插值"></ComboBoxItem>
+                <ComboBoxItem Content="双线性插值"></ComboBoxItem>
+                <ComboBoxItem Content="双立方插值"></ComboBoxItem>
+                <ComboBoxItem Content="双线性插值（均值滤波）"></ComboBoxItem>
+                <ComboBoxItem Content="双线性插值（高斯滤波）"></ComboBoxItem>
+            </hc:ComboBox>
+            <hc:ComboBox hc:TitleElement.Title="模型算法：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                         Width="200" Margin="10" HorizontalAlignment="Left"
+                         SelectedIndex="{Binding GrabEdgeAlgorithmIndex}"
+                         Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                         Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <ComboBox.ItemContainerStyle>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <Setter Property="Height" Value="30"></Setter>
+                    </Style>
+                </ComboBox.ItemContainerStyle>
+                <i:Interaction.Triggers>
+                    <i:EventTrigger EventName="SelectionChanged">
+                        <prism:InvokeCommandAction Command="{Binding AlgorithmChangedCmd}"/>
+                    </i:EventTrigger>
+                </i:Interaction.Triggers>
+                <ComboBoxItem Content="ViTPose关键点"></ComboBoxItem>
+                <ComboBoxItem Content="HRNet曲线热图"></ComboBoxItem>
+            </hc:ComboBox>
+            <ContentControl prism:RegionManager.RegionName="AlgorithmRegion"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

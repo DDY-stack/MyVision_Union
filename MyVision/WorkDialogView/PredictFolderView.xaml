@@ -1,0 +1,62 @@
+<UserControl x:Class="MyVision.WorkDialogView.PredictFolderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:MyVision.WorkDialogView"
+             xmlns:md="clr-namespace:MyVision.Models"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:mat="http://materialdesigninxaml.net/winfx/xaml/themes"
+             mc:Ignorable="d"
+             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+    <StackPanel Margin="10">
+        <TextBlock Text="{Binding CurrentImageText}" Margin="10,0,10,10"
+                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+        <hc:TextBox hc:TitleElement.Title="图片id："
+                    hc:TitleElement.TitlePlacement="Left"
+                    hc:TitleElement.TitleWidth="80"
+                    Text="{Binding TestImageId, UpdateSourceTrigger=PropertyChanged}" Width="300" Margin="10"
+                    HorizontalAlignment="Left"
+                    ToolTip="可随时修改，上一张/下一张按当前 id 匹配工作区"
+                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+        <StackPanel Orientation="Horizontal">
+            <hc:TextBox hc:TitleElement.Title="文件夹1："
+                        hc:TitleElement.TitlePlacement="Left"
+                        hc:TitleElement.TitleWidth="80"
+                        Text="{Binding Folder1Path}" Width="300" Margin="10"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+            <Button Command="{Binding SelectFolderCmd}" CommandParameter="1" Height="25" Width="25" Margin="5"
+                    Style="{StaticResource MaterialDesignIconButton}"
+                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                    ToolTip="选择文件夹">
+                <mat:PackIcon Width="20" Height="20" Kind="Folder" />
+            </Button>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+            <hc:TextBox hc:TitleElement.Title="文件夹2："
+                        hc:TitleElement.TitlePlacement="Left"
+                        hc:TitleElement.TitleWidth="80"
+                        Text="{Binding Folder2Path}" Width="300" Margin="10"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+            <Button Command="{Binding SelectFolderCmd}" CommandParameter="2" Height="25" Width="25" Margin="5"
+                    Style="{StaticResource MaterialDesignIconButton}"
+                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                    ToolTip="选择文件夹">
+                <mat:PackIcon Width="20" Height="20" Kind="Folder" />
+            </Button>
+        </StackPanel>
+        <WrapPanel Margin="10" HorizontalAlignment="Center">
+            <Button Content="上一张" Command="{Binding PrevCmd}" Width="100" Height="30" Margin="5"
+                    Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <Button Content="下一张" Command="{Binding NextCmd}" Width="100" Height="30" Margin="5"
+                    Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <Button Content="原图存入文件夹1" Command="{Binding SaveToFolder1Cmd}" Width="130" Height="30" Margin="5"
+                    Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <Button Content="原图存入文件夹2" Command="{Binding SaveToFolder2Cmd}" Width="130" Height="30" Margin="5"
+                    Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

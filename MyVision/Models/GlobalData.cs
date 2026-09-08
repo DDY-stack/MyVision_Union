@@ -1,5 +1,9 @@
-﻿using Prism.Mvvm;
+﻿using MyLibrary0;
+using MyVision.Models.CommunicationClasses;
+using MyVision.Models.GlobalPersonalized;
+using Prism.Mvvm;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -7,7 +11,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
-using MyLibrary0;
+using System.Windows.Documents;
 
 
 namespace MyVision.Models
@@ -55,6 +59,13 @@ namespace MyVision.Models
             set { SetProperty(ref _ProjectList, value); }
         }
 
+        public List<string[]> ColorCombination=new List<string[]>();
+
+        #region 个性化全局变量
+        public GlobalCYsteel globalCYsteel = new GlobalCYsteel();
+        public TxTCPQueueManager queueManager = new TxTCPQueueManager();
+        #endregion
+
         private GlobalData()
         {
             var b = JsonConfig.Read<SysInfo>("SysInfo");
@@ -66,6 +77,28 @@ namespace MyVision.Models
             {
                 sysInfo = b;
             }
+            // 背景、文字、强调、控件底、控件字
+            ColorCombination.Add(new string[] { "#C4C4C4", "#1A1A1A", "#163A5F", "#AFAFAF", "#1A1A1A" });//灰白
+            ColorCombination.Add(new string[] { "#080736", "#FFFF00", "White", "#FFFF00", "#080736" });//深蓝
+            ColorCombination.Add(new string[] { "#20C997", "#F8FAFC", "#00EFFF", "#F8FAFC", "#20C997" });//青
+            ApplyTheme();
+        }
+
+        public void ApplyTheme()
+        {
+            if (sysInfo == null || ColorCombination.Count == 0)
+                return;
+            int i = sysInfo.ThemeIndex;
+            if (i < 0 || i >= ColorCombination.Count)
+                i = 0;
+            var c = ColorCombination[i];
+            sysInfo.BackgroundColor = c[0];
+            sysInfo.ForegroundColor = c[1];
+            sysInfo.FontColor = c[2];
+            if (c.Length > 3)
+                sysInfo.ControlColor = c[3];
+            if (c.Length > 4)
+                sysInfo.ControlForeground = c[4];
         }
 
         public bool LoadProject(string ProjectName)

@@ -13,14 +13,14 @@ using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
 
-namespace MyVision.ProcessUI.ProcessViews
+namespace MyVision.RegionConfigView
 {
     /// <summary>
-    /// PreProcessingView.xaml 的交互逻辑
+    /// FindModelModeView.xaml 的交互逻辑
     /// </summary>
-    public partial class PreProcessingView : UserControl
+    public partial class FindModelModeView : UserControl
     {
-        public PreProcessingView()
+        public FindModelModeView()
         {
             InitializeComponent();
         }

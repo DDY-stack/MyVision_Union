@@ -1,0 +1,45 @@
+<UserControl x:Class="MyVision.WorkDialogView.NewProjectView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:MyVision.WorkDialogView"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:md="clr-namespace:MyVision.Models"
+             mc:Ignorable="d" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+    <Grid>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal">
+                <CheckBox IsChecked="{Binding IsCopy}" Content="复制项目：" Margin="10"
+                          Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
+                <ComboBox ItemsSource="{Binding ProjectList, Source={x:Static md:GlobalData.Instance}}"
+                          SelectedItem="{Binding SelectedProject}"
+                          IsEnabled="{Binding IsCopy}"
+                          Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                          Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                          Width="150" Margin="57,10,10,10">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <Setter Property="FontSize" Value="15"></Setter>
+                            <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                </ComboBox>
+            </StackPanel>
+            <hc:TextBox Text="{Binding NewProjectName}" Grid.Row="1"
+                        hc:TitleElement.Title="新建项目名称（唯一）：" 
+                        hc:TitleElement.TitlePlacement="Left" 
+                        hc:TitleElement.TitleWidth="150" Width="300" Margin="10"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+            <Button Content="新建" Command="{Binding CreateProjectCmd}" HorizontalAlignment="Right" Margin="10" Grid.Row="2" Width="80" Height="30" IsDefault="True"
+                    Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+        </Grid>
+    </Grid>
+</UserControl>

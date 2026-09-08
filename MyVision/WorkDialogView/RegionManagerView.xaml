@@ -1,0 +1,268 @@
+<UserControl x:Class="MyVision.WorkDialogView.RegionManagerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:MyVision.WorkDialogView"
+             xmlns:converter="clr-namespace:MyVision.Views"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:mat="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:md="clr-namespace:MyVision.Models"
+             mc:Ignorable="d" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+    <UserControl.Resources>
+        <local:ListToStringConverter x:Key="ListConverter"/>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition/>
+            <RowDefinition Height="auto"/>
+            <RowDefinition Height="auto"/>
+            <RowDefinition Height="auto"/>
+        </Grid.RowDefinitions>
+        <Border CornerRadius="10,10,0,0" Margin="5" BorderThickness="1" Height="300"
+                BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"  
+                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="auto"/>
+                    <RowDefinition/>
+                </Grid.RowDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="10,10,0,0">
+                    <Grid Width="40">
+                        <TextBlock Text="序号" HorizontalAlignment="Center" Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
+                    </Grid>
+                    <Grid Width="100">
+                        <TextBlock Text="名称" HorizontalAlignment="Center" Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
+                    </Grid>
+                    <Grid Width="80">
+                        <TextBlock Text="作用图片" HorizontalAlignment="Center" Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
+                    </Grid>
+                    <Grid Width="80">
+                        <TextBlock Text="运行逻辑" HorizontalAlignment="Center" Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
+                    </Grid>
+                    <Grid Width="60">
+                        <TextBlock Text="是否运行" HorizontalAlignment="Center" Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
+                    </Grid>
+                    <Grid Width="300">
+                        <TextBlock Text="区域操作" HorizontalAlignment="Center" Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
+                    </Grid>
+                </StackPanel>
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding LocalizationCellInfo.HalconWindowInfo.Regions}" Margin="10">
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer x:Name="ScrollViewer" Padding="{TemplateBinding Padding}" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Auto">
+                                <ItemsPresenter/>
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,5">
+                                <Grid Width="40">
+                                    <TextBlock Text="{Binding Index}" VerticalAlignment="Center" HorizontalAlignment="Center" 
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                </Grid>
+                                <Grid Width="100">
+                                    <TextBox Text="{Binding Name}" HorizontalAlignment="Stretch"  Margin="10,0,0,0"
+                                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBox>
+                                </Grid>
+                                <Grid Width="80">
+                                    <TextBlock Text="{Binding ImageId, Converter={StaticResource ListConverter}}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
+                                </Grid>
+                                <Grid Width="80">
+                                    <TabControl SelectedIndex="{Binding ModeIndex}"
+                                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                        <TabControl.ItemContainerStyle>
+                                            <Style TargetType="TabItem">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </Style>
+                                        </TabControl.ItemContainerStyle>
+                                        <TabItem>
+                                            <TextBlock Text="图片采集" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        </TabItem>
+                                        <TabItem>
+                                            <TextBlock Text="模型推理" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        </TabItem>
+                                        <TabItem>
+                                            <TextBlock Text="模板匹配" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        </TabItem>
+                                        <TabItem>
+                                            <TextBlock Text="脚本函数" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        </TabItem>
+                                        <TabItem>
+                                            <TextBlock Text="图像差分" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        </TabItem>
+                                        <TabItem>
+                                            <TextBlock Text="AI抓边" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        </TabItem>
+                                    </TabControl>
+                                </Grid>
+                                <Grid Width="60">
+                                    <CheckBox IsChecked="{Binding IsRun}" HorizontalAlignment="Center"
+                                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
+                                </Grid>
+                                <Button Command="{Binding DataContext.OpenRegionConfigCmd,RelativeSource={RelativeSource AncestorType=UserControl}}" 
+                                        Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"
+                                        CommandParameter="{Binding}" Margin="5,0" Width="50" Content="配置">
+                                </Button>
+                                <Button Command="{Binding DataContext.DrawRegionCmd,RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"
+                                        CommandParameter="{Binding}" Margin="5,0" Width="50" Content="修改">
+                                </Button>
+                                <Button Command="{Binding DataContext.SaveRegionCmd,RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"
+                                        CommandParameter="{Binding}" Margin="5,0" Width="50" Content="保存">
+                                </Button>
+                                <Button Command="{Binding DataContext.CopyRegionCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"
+                                        CommandParameter="{Binding}" Margin="5,0" Width="50"  Content="复制">
+                                </Button>
+                                <Button Command="{Binding DataContext.DelateRegionCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"
+                                        CommandParameter="{Binding}" Margin="5,0" Width="50"  Content="删除">
+                                </Button>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Grid>
+        </Border>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="auto"/>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="auto"/>
+                <ColumnDefinition Width="auto"/>
+            </Grid.ColumnDefinitions>
+            <Button Content="添加全局模型" Width="100" Margin="5,10" Command="{Binding AddGlobalModelCmd}"
+                    Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                    Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"></Button>
+            <Border Grid.Column="1" Margin="5" BorderThickness="1"
+                    BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"  
+                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding LocalizationCellInfo.GlobalModels}" Margin="4">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer x:Name="ScrollViewer" Padding="{TemplateBinding Padding}" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Auto">
+                                <ItemsPresenter/>
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton IsChecked="{Binding IsSelected}" Content="{Binding ModelName}" Width="80" MinHeight="28" Margin="2,0" GroupName="GlobalModel"
+                                         Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                         Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                <i:Interaction.Triggers>
+                                    <i:EventTrigger EventName="MouseDoubleClick">
+                                        <i:InvokeCommandAction 
+                                            Command="{Binding DataContext.OpenDeepLearningModeViewCmd,RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding }"/>
+                                    </i:EventTrigger>
+                                </i:Interaction.Triggers>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <Button Content="保存区域" Margin="5,10" Command="{Binding SaveGlobalModelRegionsCmd}" Grid.Column="2"
+                    Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                    Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"></Button>
+            <Button Content="删除模型" Margin="5,10" Command="{Binding DelateGlobalModelCmd}" Grid.Column="3"
+                    Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                    Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"></Button>
+        </Grid>
+        <Expander Grid.Row="3" IsExpanded="False" Margin="5" BorderThickness="2" BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                  Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}">
+            <Expander.Header>
+                <TextBlock Text="自动生成工作区域"
+                           HorizontalAlignment="Center"
+                           Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                           Margin="2"/>
+            </Expander.Header>
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="添加全图区域" Margin="5" Command="{Binding AddFullImageRegionCmd}"
+                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"></Button>
+                </StackPanel>
+                <Border CornerRadius="10" BorderBrush="White" BorderThickness="1"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Margin="5">
+                    <UniformGrid Columns="2" Rows="6">
+                        <hc:TextBox hc:TitleElement.Title="起点x:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Text="{Binding LocalizationCellInfo.StartX}" Width="200" Margin="5"></hc:TextBox>
+                        <hc:TextBox hc:TitleElement.Title="起点y:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Text="{Binding LocalizationCellInfo.StartY}" Width="200" Margin="5"></hc:TextBox>
+                        <hc:TextBox hc:TitleElement.Title="ROI宽度:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Text="{Binding LocalizationCellInfo.RegionWidth}" Width="200" Margin="5"></hc:TextBox>
+                        <hc:TextBox hc:TitleElement.Title="ROI高度:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Text="{Binding LocalizationCellInfo.RegionHeight}" Width="200" Margin="5"></hc:TextBox>
+                        <hc:TextBox hc:TitleElement.Title="重叠宽度:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Text="{Binding LocalizationCellInfo.OverLapWidth}" Width="200" Margin="5"></hc:TextBox>
+                        <hc:TextBox hc:TitleElement.Title="重叠高度" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Text="{Binding LocalizationCellInfo.OverLapHeight}" Width="200" Margin="5"></hc:TextBox>
+                        <hc:TextBox hc:TitleElement.Title="行数:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Text="{Binding LocalizationCellInfo.RowNum}" Width="200" Margin="5"></hc:TextBox>
+                        <hc:TextBox hc:TitleElement.Title="列数:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Text="{Binding LocalizationCellInfo.ColNum}" Width="200" Margin="5"></hc:TextBox>
+                        <CheckBox Content="最后一行/列平移回图像范围（保持大小）" IsChecked="{Binding LocalizationCellInfo.IsShrink}" HorizontalAlignment="Center"
+                                  Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
+                        <CheckBox Content="删除超过图像范围的行列" IsChecked="{Binding LocalizationCellInfo.IsDelate}" HorizontalAlignment="Center"
+                                  Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
+                        <Button Content="生成" Width="100" Margin="5" Command="{Binding GenerateRoisCmd}"
+                                Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"></Button>
+                        <Button Content="保存" Width="100" Margin="5" Command="{Binding SaveRegionsCmd}"
+                                Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"></Button>
+                    </UniformGrid>
+                </Border>
+            </StackPanel>
+        </Expander>
+    </Grid>
+</UserControl>

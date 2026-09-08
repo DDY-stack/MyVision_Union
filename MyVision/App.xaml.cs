@@ -1,9 +1,17 @@
-﻿using MyVision.ProcessUI.ProcessViewModels;
-using MyVision.ProcessUI.ProcessViews;
+using HalconDotNet;
+using MyVision.Models.Observers;
+using MyVision.RegionConfigView;
+using MyVision.RegionConfigViewModel;
 using MyVision.Views;
+using MyVision.WorkDialogView;
+using MyVision.WorkDialogViewModel;
+using MyVision.WorkDialogViewModel.WorkDialogViewModel;
+using Newtonsoft.Json;
 using Prism.Ioc;
 using Prism.Mvvm;
+using Prism.Regions;
 using System.Windows;
+using WorkDialogView;
 
 namespace MyVision
 {
@@ -12,8 +20,13 @@ namespace MyVision
     /// </summary>
     public partial class App
     {
+        static public JsonSerializerSettings options;
         protected override Window CreateShell()
         {
+            if (!HslCommunication.Authorization.SetAuthorizationCode("b980977c-3323-4876-b633-c0bef93d75c1"))
+            {
+                MessageBox.Show("Hsl Err!");
+            }
             return Container.Resolve<MainWindow>();
         }
 
@@ -21,8 +34,44 @@ namespace MyVision
         {
             //注册视图
             containerRegistry.RegisterForNavigation<WorkView>();
+            containerRegistry.RegisterForNavigation<ConfigView>();
+            containerRegistry.RegisterForNavigation<LabelingView>();
+            containerRegistry.RegisterForNavigation<HalconTestView>();
+            containerRegistry.RegisterForNavigation<BackupView>();
+            containerRegistry.RegisterForNavigation<ModbusTestView>();
 
-            ViewModelLocationProvider.Register<PreProcessingView, PreProcessingViewModel>();
+            //注册运行模式导航
+            containerRegistry.RegisterForNavigation<PersonalizationView,PersonalizationViewModel>();
+            containerRegistry.RegisterForNavigation<GetImageModeView, GetImageModeViewModel>();
+            containerRegistry.RegisterForNavigation<DeepLearningModeView,DeepLearningModeViewModel>();
+            containerRegistry.RegisterForNavigation<YoloView, YoloViewModel>();
+            containerRegistry.RegisterForNavigation<PatchCoreView, PatchCoreViewModel>();
+            containerRegistry.RegisterForNavigation<EfficientADView, EfficientADViewModel>();
+            containerRegistry.RegisterForNavigation<VitPoseView, VitPoseViewModel>();
+            containerRegistry.RegisterForNavigation<HrnetView, HrnetViewModel>();
+            containerRegistry.RegisterForNavigation<LabelInfoView, LabelInfoViewModel>();
+            containerRegistry.RegisterForNavigation<FindModelModeView, FindModelModeViewModel>();
+            containerRegistry.RegisterForNavigation<HDevProcedureModeView, HDevProcedureModeViewModel>();
+            containerRegistry.RegisterForNavigation<ImageDiffModeView, ImageDiffModeViewModel>();
+            containerRegistry.RegisterForNavigation<GrabEdgeModeView, GrabEdgeModeViewModel>();
+            containerRegistry.RegisterForNavigation<MakeTemplateView, MakeTemplateViewModel>();
+
+            //弹窗视图注册
+            //workview弹窗
+            containerRegistry.RegisterForNavigation<NewProjectView, NewProjectViewModel>();
+            containerRegistry.RegisterForNavigation<ProcessingView, ProcessingViewModel>();
+            containerRegistry.RegisterForNavigation<NewWindowView, NewWindowViewModel>();
+            containerRegistry.RegisterForNavigation<LightConfigView, LightConfigViewModel>();
+            containerRegistry.RegisterForNavigation<CalibrationView, CalibrationViewModel>();
+            containerRegistry.RegisterForNavigation<RegionManagerView, RegionManagerViewModel>();
+            containerRegistry.RegisterForNavigation<RegionConfigView.RegionConfigView, RegionConfigViewModel.RegionConfigViewModel>();
+            containerRegistry.RegisterForNavigation<PredictImageView, PredictImageViewModel>();
+            containerRegistry.RegisterForNavigation<PredictFolderView, PredictFolderViewModel>();
+
+
+            //全局单例工具注册
+            containerRegistry.RegisterSingleton<IImageObservable, ImageObservable>();
+
         }
     }
 }

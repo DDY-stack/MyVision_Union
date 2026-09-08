@@ -4,47 +4,67 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:MyVision.Views"
-             xmlns:hc="https://handyorg.github.io/handycontrol"
              xmlns:prism="http://prismlibrary.com/"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
              xmlns:mat="http://materialdesigninxaml.net/winfx/xaml/themes"
-             xmlns:halcon="http://schemas.mvtec.com/halcondotnet"
              xmlns:md="clr-namespace:MyVision.Models"
-             mc:Ignorable="d" 
-             d:DesignHeight="1000" d:DesignWidth="1000" Background="White">
-    <UserControl.Resources>
-        <local:MultiBindingConverter x:Key="MyMultiParamsConverter"/>
-    </UserControl.Resources>
+             d:DesignHeight="900" d:DesignWidth="1200" mc:Ignorable="d" >
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="auto"></ColumnDefinition>
-            <ColumnDefinition ></ColumnDefinition>
+            <ColumnDefinition />
+            <ColumnDefinition Width="22"/>
         </Grid.ColumnDefinitions>
-        <Border CornerRadius="10" BorderThickness="2" BorderBrush="LightYellow" Background="DimGray">
-            <StackPanel>
-                <hc:ComboBox ItemsSource="{Binding ProjectList, Source={x:Static md:GlobalData.Instance}}"
-                             SelectedIndex="{Binding ProjectIndex}"
-                             hc:TitleElement.Title="选择项目" hc:TitleElement.TitlePlacement="Top" 
-                             hc:TitleElement.HorizontalAlignment="Center" Width="100" Margin="5,50,5,5">
-                    <i:Interaction.Triggers>
-                        <i:EventTrigger EventName="SelectionChanged">
-                            <prism:InvokeCommandAction  Command="{Binding LoadProjectCmd}"/>
-                        </i:EventTrigger>
-                    </i:Interaction.Triggers>
-                </hc:ComboBox>
-                <Button Content="新建项目" Width="100" Height="30" Margin="5" Command="{Binding NewProjectCmd}"/>
-                <Button Content="删除项目" Width="100" Height="30" Margin="5" Command="{Binding DelProjectCmd}"/>
-                <Button Content="添加窗口" Width="100" Height="30" Margin="5,50,5,5" Command="{Binding AddLocalizationCellCmd}"/>
-                <Button Content="保存项目" Width="100" Height="30" Margin="5,5" Command="{Binding SaveCmd}"/>
-                <Button Content="{Binding RunOrStop}" Width="100" Height="30" Margin="5,50,5,5" Command="{Binding RunOrStopCmd}"/>
-            </StackPanel>
+        <Border CornerRadius="2" BorderThickness="1" BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+            <Grid>
+                <StackPanel>
+                    <hc:LoadingCircle Margin="20,10" Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Visibility="{Binding IsLoading}"/>
+                    <hc:ComboBox ItemsSource="{Binding ProjectList, Source={x:Static md:GlobalData.Instance}}"
+                                 SelectedIndex="{Binding ProjectIndex}" IsEnabled="{Binding IsChangeable}"
+                                 Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"  
+                                 Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                 hc:TitleElement.Title="选择项目" hc:TitleElement.TitlePlacement="Top"
+                                 hc:TitleElement.HorizontalAlignment="Center" Width="100" Margin="5,0,5,20">
+                        <i:Interaction.Triggers>
+                            <i:EventTrigger EventName="SelectionChanged">
+                                <prism:InvokeCommandAction  Command="{Binding LoadProjectCmd}"/>
+                            </i:EventTrigger>
+                        </i:Interaction.Triggers>
+                        <hc:ComboBox.ItemContainerStyle>
+                            <Style TargetType="ComboBoxItem">
+                                <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <Setter Property="Height" Value="30"></Setter>
+                                <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            </Style>
+                        </hc:ComboBox.ItemContainerStyle>
+                    </hc:ComboBox>
+                    <Button Content="新建项目" Width="100" Height="30" Margin="5,15" Command="{Binding NewProjectCmd}" IsEnabled="{Binding IsChangeable}"
+                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <Button Content="删除项目" Width="100" Height="30" Margin="5,15" Command="{Binding DelProjectCmd}" IsEnabled="{Binding IsChangeable}"
+                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <Button Content="添加窗口" Width="100" Height="30" Margin="5,15" Command="{Binding AddLocalizationCellCmd}" IsEnabled="{Binding IsChangeable}"
+                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <Button Content="保存项目" Width="100" Height="30" Margin="5,15" Command="{Binding SaveCmd}" IsEnabled="{Binding IsChangeable}"
+                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <Button Content="{Binding State}" Width="100" Height="30" Margin="5,15" Command="{Binding RunOrStopCmd}" IsEnabled="{Binding IsStartable}"
+                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Stretch">
+                    <TextBlock  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Margin="3">
+                        <Run>Session：</Run>
+                        <Run Text="{Binding SessionsNum}"></Run>
+                    </TextBlock>
+                </StackPanel>
+            </Grid>
         </Border>
         <Grid Grid.Column="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="3*"></RowDefinition>
-                <RowDefinition Height="*"></RowDefinition>
-            </Grid.RowDefinitions>
-            <ItemsControl ItemsSource="{Binding proInfo.LocalizationCellInfos, Source={x:Static md:GlobalData.Instance}}" Background="DarkGray">
+            <ItemsControl ItemsSource="{Binding proInfo.LocalizationCellInfos, Source={x:Static md:GlobalData.Instance}}" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Columns="{Binding UniformGridColumnsNum}" />
@@ -52,190 +72,224 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Background="#3F3F3F" CornerRadius="10">
+                        <Border CornerRadius="2" BorderThickness="1" 
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="auto"/>
                                     <RowDefinition/>
+                                    <RowDefinition Height="auto"/>
                                 </Grid.RowDefinitions>
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition/>
                                         <RowDefinition/>
                                     </Grid.RowDefinitions>
-                                    <TextBlock Text="{Binding CellName}" HorizontalAlignment="Center" Foreground="White" FontWeight="Bold" FontSize="20"/>
+                                    <local:CellNameEditor/>
                                     <StackPanel Grid.Row="1" Orientation="Horizontal">
                                         <Button Command="{Binding DataContext.ShotTestCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                            CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                            ToolTip="触发采图" Style="{StaticResource MaterialDesignIconButton}" Foreground="White">
-                                            <mat:PackIcon Width="20" Height="20" Kind="cameramarkeroutline" />
+                                                IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
+                                                ToolTip="触发采图" Style="{StaticResource MaterialDesignIconButton}" 
+                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                            <mat:PackIcon Width="20" Height="20" Kind="camera" />
                                         </Button>
                                         <Button Command="{Binding DataContext.RunningCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                            CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                            ToolTip="运行测试" Style="{StaticResource MaterialDesignIconButton}" Foreground="White">
-                                            <mat:PackIcon Width="20" Height="20" Kind="crosshairs" />
+                                                IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
+                                                ToolTip="运行测试" Style="{StaticResource MaterialDesignIconButton}" 
+                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                            <mat:PackIcon Width="20" Height="20" Kind="Play" />
                                         </Button>
-                                        <Button Command="{Binding DataContext.SetLocalizationCellInfoCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                            CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                            ToolTip="窗口设置" Style="{StaticResource MaterialDesignIconButton}" Foreground="White">
-                                            <mat:PackIcon Width="20" Height="20" Kind="cogs" />
+                                        <Button Command="{Binding DataContext.ProcessingManagerCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                                IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
+                                                ToolTip="流程管理" Style="{StaticResource MaterialDesignIconButton}" 
+                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                            <mat:PackIcon Width="20" Height="20" Kind="TransitConnectionVariant"/>
                                         </Button>
-                                        <Button Command="{Binding DataContext.LinkgCameraCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                            CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                            ToolTip="相机连接" Style="{StaticResource MaterialDesignIconButton}" Foreground="White">
-                                            <mat:PackIcon Width="20" Height="20" Kind="linkvariant" />
-                                        </Button>
-                                        <Button Command="{Binding DataContext.SetLightInfoCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                            CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                            ToolTip="光源设置" Style="{StaticResource MaterialDesignIconButton}" Foreground="White">
+                                        <!--<Button Command="{Binding DataContext.SetLightInfoCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
+                                                ToolTip="光源设置" Style="{StaticResource MaterialDesignIconButton}" 
+                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
                                             <mat:PackIcon Width="20" Height="20" Kind="lightbulbonoutline" />
-                                        </Button>
-                                        <Button Command="{Binding DataContext.CalibrationCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                            CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                            ToolTip="标定校验" Style="{StaticResource MaterialDesignIconButton}" Foreground="White">
+                                        </Button>-->
+                                        <!--<Button Command="{Binding DataContext.CalibrationCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
+                                                ToolTip="标定校验" Style="{StaticResource MaterialDesignIconButton}" 
+                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
                                             <mat:PackIcon Width="20" Height="20" Kind="ruler" />
-                                        </Button>
-                                        <Button Command="{Binding DataContext.RoiManagerCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                            CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                            ToolTip="ROI管理" Style="{StaticResource MaterialDesignIconButton}" Foreground="White">
-                                            <mat:PackIcon Width="20" Height="20" Kind="Manjaro" />
+                                        </Button>-->
+                                        <Button Command="{Binding DataContext.RegionManagerCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                                IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
+                                                ToolTip="区域管理" Style="{StaticResource MaterialDesignIconButton}" 
+                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                            <mat:PackIcon Width="20" Height="20" Kind="ViewGridOutline" />
                                         </Button>
                                         <Button Command="{Binding DataContext.DelLocalizationCellCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                            CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                            ToolTip="删除窗口" Style="{StaticResource MaterialDesignIconButton}" Foreground="White">
+                                                IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
+                                                ToolTip="删除窗口" Style="{StaticResource MaterialDesignIconButton}" 
+                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
                                             <mat:PackIcon Width="20" Height="20" Kind="DeleteEmpty" />
                                         </Button>
                                     </StackPanel>
                                 </Grid>
-                                <local:MyHSmartWindowControlWPF x:Name="hWindow" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Grid.Row="1" Tag="{Binding DataContext, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}">
+                                <local:MyHSmartWindowControlWPF HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Grid.Row="1">
                                     <i:Interaction.Triggers>
                                         <i:EventTrigger EventName="PreviewMouseRightButtonDown">
-                                            <prism:InvokeCommandAction Command="{Binding Tag.PreviewMouseRightButtonDownCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
+                                            <prism:InvokeCommandAction Command="{Binding HalconWindowInfo.PreviewMouseRightButtonDownCmd}"/>
                                         </i:EventTrigger>
                                     </i:Interaction.Triggers>
                                     <local:MyHSmartWindowControlWPF.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="加载图片" Command="{Binding PlacementTarget.Tag.LoadImageCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
-                                            <MenuItem Header="绘制ROI">
-                                                <MenuItem Header="绘制矩形" Command="{Binding PlacementTarget.Tag.DrawRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}">
-                                                    <MenuItem.CommandParameter>
-                                                        <MultiBinding Converter="{StaticResource MyMultiParamsConverter}">
-                                                            <Binding Source="j"/>
-                                                            <Binding/>
-                                                        </MultiBinding>
-                                                    </MenuItem.CommandParameter>
-                                                </MenuItem>
-                                                <MenuItem Header="绘制仿射矩形" Command="{Binding PlacementTarget.Tag.DrawRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}">
-                                                    <MenuItem.CommandParameter>
-                                                        <MultiBinding Converter="{StaticResource MyMultiParamsConverter}">
-                                                            <Binding Source="r"/>
-                                                            <Binding/>
-                                                        </MultiBinding>
-                                                    </MenuItem.CommandParameter>
-                                                </MenuItem>
-                                                <MenuItem Header="绘制圆形" Command="{Binding PlacementTarget.Tag.DrawRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}">
-                                                    <MenuItem.CommandParameter>
-                                                        <MultiBinding Converter="{StaticResource MyMultiParamsConverter}">
-                                                            <Binding Source="c"/>
-                                                            <Binding/>
-                                                        </MultiBinding>
-                                                    </MenuItem.CommandParameter>
-                                                </MenuItem>
-                                                <MenuItem Header="绘制椭圆" Command="{Binding PlacementTarget.Tag.DrawRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}">
-                                                    <MenuItem.CommandParameter>
-                                                        <MultiBinding Converter="{StaticResource MyMultiParamsConverter}">
-                                                            <Binding Source="e"/>
-                                                            <Binding/>
-                                                        </MultiBinding>
-                                                    </MenuItem.CommandParameter>
-                                                </MenuItem>
-                                                <MenuItem Header="绘制多边形" Command="{Binding PlacementTarget.Tag.DrawRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}">
-                                                    <MenuItem.CommandParameter>
-                                                        <MultiBinding Converter="{StaticResource MyMultiParamsConverter}">
-                                                            <Binding Source="x"/>
-                                                            <Binding/>
-                                                        </MultiBinding>
-                                                    </MenuItem.CommandParameter>
-                                                </MenuItem>
+                                            <MenuItem Header="加载图片" Command="{Binding HalconWindowInfo.LoadImageCmd}"/>
+                                            <MenuItem Header="绘制工作区域">
+                                                <MenuItem Header="绘制矩形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="r1"></MenuItem>
+                                                <MenuItem Header="绘制仿射矩形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="r2"></MenuItem>
+                                                <MenuItem Header="绘制圆形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="c"></MenuItem>
+                                                <MenuItem Header="绘制椭圆" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="e"></MenuItem>
+                                                <MenuItem Header="绘制多边形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="x"></MenuItem>
                                             </MenuItem>
-                                            <MenuItem Header="绘制屏蔽ROI">
-                                                <MenuItem Header="绘制矩形" Command="{Binding PlacementTarget.Tag.DrawRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}">
-                                                    <MenuItem.CommandParameter>
-                                                        <MultiBinding Converter="{StaticResource MyMultiParamsConverter}">
-                                                            <Binding Source="_j"/>
-                                                            <Binding/>
-                                                        </MultiBinding>
-                                                    </MenuItem.CommandParameter>
-                                                </MenuItem>
-                                                <MenuItem Header="绘制仿射矩形" Command="{Binding PlacementTarget.Tag.DrawRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}">
-                                                    <MenuItem.CommandParameter>
-                                                        <MultiBinding Converter="{StaticResource MyMultiParamsConverter}">
-                                                            <Binding Source="_r"/>
-                                                            <Binding/>
-                                                        </MultiBinding>
-                                                    </MenuItem.CommandParameter>
-                                                </MenuItem>
-                                                <MenuItem Header="绘制圆形" Command="{Binding PlacementTarget.Tag.DrawRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}">
-                                                    <MenuItem.CommandParameter>
-                                                        <MultiBinding Converter="{StaticResource MyMultiParamsConverter}">
-                                                            <Binding Source="_c"/>
-                                                            <Binding/>
-                                                        </MultiBinding>
-                                                    </MenuItem.CommandParameter>
-                                                </MenuItem>
-                                                <MenuItem Header="绘制椭圆" Command="{Binding PlacementTarget.Tag.DrawRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}">
-                                                    <MenuItem.CommandParameter>
-                                                        <MultiBinding Converter="{StaticResource MyMultiParamsConverter}">
-                                                            <Binding Source="_e"/>
-                                                            <Binding/>
-                                                        </MultiBinding>
-                                                    </MenuItem.CommandParameter>
-                                                </MenuItem>
-                                                <MenuItem Header="绘制多边形" Command="{Binding PlacementTarget.Tag.DrawRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}">
-                                                    <MenuItem.CommandParameter>
-                                                        <MultiBinding Converter="{StaticResource MyMultiParamsConverter}">
-                                                            <Binding Source="_x"/>
-                                                            <Binding/>
-                                                        </MultiBinding>
-                                                    </MenuItem.CommandParameter>
-                                                </MenuItem>
+                                            <MenuItem Header="保存">
+                                                <MenuItem Header="保存图片" Command="{Binding HalconWindowInfo.SaveImgCmd}"></MenuItem>
+                                                <MenuItem Header="保存工作区域（区域交集）" Command="{Binding HalconWindowInfo.SaveWorkRegionCmd}"></MenuItem>
                                             </MenuItem>
-                                            <MenuItem Header="保存为模板" Command="{Binding PlacementTarget.Tag.SaveModelCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}" CommandParameter="{Binding}"></MenuItem>
-                                            <MenuItem Header="保存为模板(附带中心点)" Command="{Binding PlacementTarget.Tag.SetOriginCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}" CommandParameter="{Binding}"></MenuItem>
-                                            <MenuItem Header="记录标准位置(相对坐标)" Command="{Binding PlacementTarget.Tag.RecordCoordinateCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}" CommandParameter="{Binding}"></MenuItem>
-                                            <MenuItem Header="保存工作区域" Command="{Binding PlacementTarget.Tag.RecordWorkRegionCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}" CommandParameter="{Binding}"></MenuItem>
-                                            <MenuItem Header="删除上一个ROI" Command="{Binding PlacementTarget.Tag.ClearLastRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}" CommandParameter="{Binding}"></MenuItem>
-                                            <MenuItem Header="清空ROI" Command="{Binding PlacementTarget.Tag.ClearRoiCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}" CommandParameter="{Binding}"></MenuItem>
-                                            <MenuItem Header="清空窗口" Command="{Binding PlacementTarget.Tag.ClearCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}" CommandParameter="{Binding}"></MenuItem>
-                                            <MenuItem Header="保存图片" Command="{Binding PlacementTarget.Tag.SaveImgCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ContextMenu}}" CommandParameter="{Binding}"></MenuItem>
+                                            <MenuItem Header="清除">
+                                                <MenuItem Header="清除当前ROI" Command="{Binding HalconWindowInfo.ClearSelectRoiCmd}"></MenuItem>
+                                                <MenuItem Header="清空ROI" Command="{Binding HalconWindowInfo.ClearAllRoiCmd}"></MenuItem>
+                                                <MenuItem Header="清空窗口" Command="{Binding HalconWindowInfo.ClearAllCmd}"></MenuItem>
+                                            </MenuItem>
                                         </ContextMenu>
                                     </local:MyHSmartWindowControlWPF.ContextMenu>
                                 </local:MyHSmartWindowControlWPF>
                                 <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Orientation="Horizontal" Margin="5" Grid.Row="1">
                                     <Label Content="行:" Foreground="LawnGreen"  Background="Transparent"  BorderThickness="0"></Label>
-                                    <TextBlock Text="{Binding HalconInfo.ShowRow}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                                    <TextBlock Text="{Binding HalconWindowInfo.ShowRow}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
                                     <Label Content="列:" Foreground="LawnGreen" Background="Transparent"  BorderThickness="0"></Label>
-                                    <TextBlock Text="{Binding HalconInfo.ShowCol}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                                    <TextBlock Text="{Binding HalconWindowInfo.ShowCol}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
                                     <Label Content="|R:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>
-                                    <TextBlock Text="{Binding HalconInfo.ShowR}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                                    <TextBlock Text="{Binding HalconWindowInfo.ShowR}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
                                     <Label Content="G:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>
-                                    <TextBlock Text="{Binding HalconInfo.ShowG}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                                    <TextBlock Text="{Binding HalconWindowInfo.ShowG}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
                                     <Label Content="B:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>
-                                    <TextBlock Text="{Binding HalconInfo.ShowB}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                                    <TextBlock Text="{Binding HalconWindowInfo.ShowB}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Grid.Row="2" HorizontalAlignment="Right">
+                                    <TextBlock  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Margin="20,3">
+                                        <Run>图片队列：</Run>
+                                        <Run Text="{Binding QueueNum}"></Run>
+                                    </TextBlock>
+                                    <TextBlock  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Margin="3">
+                                        <Run>良率：</Run>
+                                        <Run Text="{Binding YieldRate}"></Run>
+                                    </TextBlock>
+                                    <TextBlock  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Margin="20,3">
+                                        <Run>运行时长：</Run>
+                                        <Run Text="{Binding RunningDuration}"></Run>
+                                    </TextBlock>
                                 </StackPanel>
                             </Grid>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <GroupBox Header="日志" Grid.Row="1" Style="{x:Null}">
-                <DataGrid ItemsSource="{Binding Logs}" IsReadOnly="True" AutoGenerateColumns="False" RowHeight="30" MaxHeight="220">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="时间" Binding="{Binding Time}" Width="160"></DataGridTextColumn>
-                        <DataGridTextColumn Header="信息" Binding="{Binding Text}" Width="240"></DataGridTextColumn>
-                    </DataGrid.Columns>
-                </DataGrid>
-            </GroupBox>
         </Grid>
+        <Grid x:Name="RightPanelToggleHost" Grid.Column="2" Width="22"
+              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+            <Button VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                    Margin="0" Padding="0" MinHeight="0" Height="Auto" ToolTip="收起/展开侧边栏"
+                    Content="{Binding RightPanelToggleGlyph}" Command="{Binding ToggleRightPanelCmd}"
+                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+        </Grid>
+        <Popup x:Name="RightPanelPopup" IsOpen="{Binding IsRightPanelExpanded}" Placement="Left"
+               StaysOpen="True" AllowsTransparency="False" PopupAnimation="None"
+               PlacementTarget="{Binding ElementName=RightPanelToggleHost}">
+            <Border x:Name="RightPanelOverlay" Width="340" BorderThickness="1,0,0,0" BorderBrush="Gray"
+                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <hc:TabControl VerticalAlignment="Stretch" Style="{StaticResource TabControlInLine}"
+                               Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+            <hc:TabControl.ItemContainerStyle>
+                <Style TargetType="TabItem">
+                    <Setter Property="Height" Value="30"></Setter>
+                    <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="TabItem">
+                                <Border Background="Transparent" BorderBrush="Transparent">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" ContentSource="Header"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                    <Style.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Foreground" Value="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </hc:TabControl.ItemContainerStyle>
+            <hc:TabItem Header="日志">
+                <Grid Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="24"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid Margin="8,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="70"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="时间" VerticalAlignment="Center"
+                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <TextBlock Grid.Column="1" Text="信息" VerticalAlignment="Center"
+                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Logs}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="8,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="70"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Time}" VerticalAlignment="Top"
+                                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap"
+                                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </hc:TabItem>
+            <hc:TabItem Header="数据统计">
+
+            </hc:TabItem>
+            <hc:TabItem Header="项目配置">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <hc:TextBox hc:TitleElement.TitleWidth="70" hc:TitleElement.Title="项目脚本：" hc:TitleElement.TitlePlacement="Left" 
+                                    Margin="10" Width="250" HorizontalAlignment="Left" 
+                                    Text="{Binding proInfo.HDevProgramInfo.PositionScriptPath, Source={x:Static md:GlobalData.Instance}}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
+                        <Button Command="{Binding SelectScriptCmd}" Width="25" Height="25" Margin="5" 
+                                ToolTip="选择脚本" Style="{StaticResource MaterialDesignIconButton}" 
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                            <mat:PackIcon Kind="script"  Width="20" Height="20"/>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </hc:TabItem>
+                </hc:TabControl>
+            </Border>
+        </Popup>
     </Grid>
 </UserControl>
