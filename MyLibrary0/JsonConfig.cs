@@ -49,8 +49,27 @@ namespace MyLibrary0
             //yamlWriter.Close();
         }
 
+        /// <summary>先写同目录临时文件，再替换配置；失败时保留原文件。</summary>
+        public static void SaveAtomic<T>(T obj, string filename)
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Config", filename + ".json");
+            string content = JsonHelper.FormatJson(JsonSerializer.Serialize(obj, options));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temporary, content);
+                File.Move(temporary, path, overwrite: true);
+            }
+            finally
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); }
+                catch (IOException) { }
+            }
+        }
+
         /// <summary>
-        /// 泛型反序列化操作  
+        /// 泛型反序列化操作
         /// </summary>
         /// <typeparam name="T"></typeparam>
         /// <returns></returns>

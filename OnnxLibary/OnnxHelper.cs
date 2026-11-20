@@ -726,6 +726,60 @@ namespace OnnxLibary
         }
 
 
+        /// <summary>
+        /// 模型输入是 float16 时，把 float32 张量转成 Float16 再送入。
+        /// </summary>
+        public static NamedOnnxValue CreateInput(string name, DenseTensor<float> tensor, bool asFloat16)
+        {
+            if (!asFloat16)
+                return NamedOnnxValue.CreateFromTensor(name, tensor);
+
+            var src = tensor.Buffer.Span;
+            var data = new Float16[src.Length];
+            for (int i = 0; i < src.Length; i++)
+                data[i] = (Float16)src[i];
+            var f16 = new DenseTensor<Float16>(data, tensor.Dimensions.ToArray());
+            return NamedOnnxValue.CreateFromTensor(name, f16);
+        }
+
+        /// <summary>
+        /// ORT 结果可能是 float32 或 float16。AsTensor&lt;float&gt; 对 FP16 会返回 null。
+        /// </summary>
+        public static Tensor<float> AsFloatTensor(DisposableNamedOnnxValue value)
+        {
+            var f32 = value.AsTensor<float>();
+            if (f32 != null)
+                return f32;
+
+            var f16 = value.AsTensor<Float16>();
+            if (f16 != null)
+                return ConvertToFloat32(f16, v => (float)v);
+
+            throw new InvalidOperationException($"输出 {value.Name} 不是 float/float16 张量");
+        }
+
+        static DenseTensor<float> ConvertToFloat32<T>(Tensor<T> src, Func<T, float> convert)
+        {
+            var dims = src.Dimensions.ToArray();
+            int len = 1;
+            foreach (int d in dims)
+                len *= d;
+            var data = new float[len];
+            if (src is DenseTensor<T> dense)
+            {
+                var span = dense.Buffer.Span;
+                for (int i = 0; i < span.Length; i++)
+                    data[i] = convert(span[i]);
+            }
+            else
+            {
+                int i = 0;
+                foreach (var v in src)
+                    data[i++] = convert(v);
+            }
+            return new DenseTensor<float>(data, dims);
+        }
+
         public static DenseTensor<float> ToDenseTensor(Tensor<float> tensor)
         {
             var dims = tensor.Dimensions.ToArray();

@@ -1,57 +1,77 @@
 ﻿using MyVision.Models;
 using MyVision.Models.Structures;
 using MyVision.ViewModels;
-using Prism.Commands;
 using Prism.Services.Dialogs;
 using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.ComponentModel;
+using System.Windows.Threading;
 
-namespace MyVision.WorkDialogViewModel
+namespace MyVision.WorkDialogViewModel;
+
+public class LightConfigViewModel : BaseDialogViewModel
 {
-    public class LightConfigViewModel : BaseDialogViewModel
+    LocalizationCellInfo cell;
+    readonly DispatcherTimer sendTimer;
+    string lastError;
+    LightInfo lightInfo = new();
+    public LightInfo LightInfo { get => lightInfo; set => SetProperty(ref lightInfo, value); }
+
+    public LightConfigViewModel()
     {
-        LocalizationCellInfo localizationCellInfo { get; set; }
+        Title = "灯光控制";
+        // 固定间隔合并高频变化，拖动过程中持续发送，停止拖动后发出最后一个值。
+        sendTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+        sendTimer.Tick += (_, _) => { sendTimer.Stop(); ApplyCurrent(preview: true, save: false); };
+    }
 
-        private LightInfo lightInfo = new LightInfo();
-        public LightInfo LightInfo
+    void OnSettingChanged(object sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LightInfo.IsLight) || e.PropertyName == nameof(LightInfo.LightPorts)) return;
+        if (!sendTimer.IsEnabled) sendTimer.Start();
+    }
+
+    void ApplyCurrent(bool preview, bool save)
+    {
+        if (cell == null || !GlobalData.Instance.proInfo.LocalizationCellInfos.Contains(cell)) return;
+        var previous = cell.LightInfo;
+        var settings = LightInfo.Copy();
+        settings.IsLight = !string.IsNullOrWhiteSpace(settings.LightPort);
+        cell.LightInfo = settings;
+        try
         {
-            get { return lightInfo; }
-            set { SetProperty(ref lightInfo, value); }
+            LightService.ValidateProject(GlobalData.Instance.proInfo);
+            LightService.UpdateLight(previous, settings, preview);
+            LightInfo.IsLight = settings.IsLight;
+            lastError = null;
         }
-
-        private ObservableCollection<string> portNames = new();
-        public ObservableCollection<string> PortNames
+        catch (Exception ex)
         {
-            get { return portNames; }
-            set { SetProperty(ref portNames, value); }
+            if (!save) cell.LightInfo = previous;
+            if (lastError != ex.Message) UiLog.Post("灯光控制：" + ex.Message);
+            lastError = ex.Message;
         }
-        public DelegateCommand SliderValueChangedCmd { get; set; }
-
-        public LightConfigViewModel()
+        if (save)
         {
-            Title = "光源设置";
-            SliderValueChangedCmd = new DelegateCommand(() =>
-            {
-                LightInfo.Send();
-            });
-        }
-
-        public override void OnDialogClosed()
-        {
-            localizationCellInfo.LightInfo = LightInfo;
             GlobalData.Instance.Save();
+            LightService.SaveStartup(GlobalData.Instance.proInfo);
         }
+    }
 
-        public override void OnDialogOpened(IDialogParameters parameters)
-        {
-            localizationCellInfo = parameters.GetValue<LocalizationCellInfo>("LocalizationCellInfo");
-            LightInfo = localizationCellInfo.LightInfo;
-            lightInfo.init();
-        }
+    public override void OnDialogOpened(IDialogParameters parameters)
+    {
+        sendTimer.Stop();
+        LightInfo.PropertyChanged -= OnSettingChanged;
+        cell = parameters.GetValue<LocalizationCellInfo>("LocalizationCellInfo");
+        LightInfo = cell.LightInfo.Copy();
+        try { LightInfo.init(); }
+        catch (Exception ex) { UiLog.Post("获取光源串口失败：" + ex.Message); }
+        LightInfo.PropertyChanged += OnSettingChanged;
+    }
 
+    public override void OnDialogClosed()
+    {
+        sendTimer.Stop();
+        LightInfo.PropertyChanged -= OnSettingChanged;
+        ApplyCurrent(preview: false, save: true);
     }
 }

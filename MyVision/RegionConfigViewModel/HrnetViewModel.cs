@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using MyVision.Models.Structures;
 using OnnxLibary;
 using Prism.Commands;
@@ -50,6 +50,7 @@ namespace MyVision.RegionConfigViewModel
                     };
                     if (of.ShowDialog() == true)
                     {
+                        Hrnet.IsEncryptedModel = RegionInfo.DeepLearningInfo.IsEncryptedModel;
                         if (Hrnet.LoadModel(of.FileName,
                             RegionInfo.DeepLearningInfo.Processor,
                             RegionInfo.DeepLearningInfo.IntraOpNumThreads))
@@ -91,11 +92,15 @@ namespace MyVision.RegionConfigViewModel
         {
             if (RegionInfo.DeepLearningInfo.OnnxModel is HrnetCurveHeatmap existing)
             {
+                existing.IsEncryptedModel = RegionInfo.DeepLearningInfo.IsEncryptedModel;
                 Hrnet = existing;
                 return;
             }
 
-            Hrnet = new HrnetCurveHeatmap();
+            Hrnet = new HrnetCurveHeatmap
+            {
+                IsEncryptedModel = RegionInfo.DeepLearningInfo.IsEncryptedModel
+            };
             RegionInfo.DeepLearningInfo.OnnxModel = Hrnet;
             if (!string.IsNullOrWhiteSpace(RegionInfo.DeepLearningInfo.ModelPath))
             {

@@ -11,6 +11,7 @@
              xmlns:prism="http://prismlibrary.com/"
              mc:Ignorable="d" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
     <Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
             <StackPanel Orientation="Horizontal" Margin="10">
                 <hc:ComboBox hc:TitleElement.TitlePlacement="Left" hc:TitleElement.Title="处理器：" hc:TitleElement.TitleWidth="70"
@@ -51,23 +52,34 @@
                     </Style>
                 </ComboBox.ItemContainerStyle>
             </hc:ComboBox>
-            <hc:ComboBox hc:TitleElement.Title="图片插值：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
-                         Width="200" Margin="10" HorizontalAlignment="Left" SelectedIndex="{Binding RegionInfo.DeepLearningInfo.Interpolation}"
-                         Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                         Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
-                <ComboBox.ItemContainerStyle>
-                    <Style TargetType="ComboBoxItem">
-                        <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        <Setter Property="Height" Value="30"></Setter>
+            <StackPanel>
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding RegionInfo.DeepLearningInfo.IsClassification}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
                     </Style>
-                </ComboBox.ItemContainerStyle>
-                <ComboBoxItem Content="最近邻插值"></ComboBoxItem>
-                <ComboBoxItem Content="双线性插值"></ComboBoxItem>
-                <ComboBoxItem Content="双立方插值"></ComboBoxItem>
-                <ComboBoxItem Content="双线性插值（均值滤波）"></ComboBoxItem>
-                <ComboBoxItem Content="双线性插值（高斯滤波）"></ComboBoxItem>
-            </hc:ComboBox>
+                </StackPanel.Style>
+                <hc:ComboBox hc:TitleElement.Title="图片插值：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                             Width="200" Margin="10" HorizontalAlignment="Left" SelectedIndex="{Binding RegionInfo.DeepLearningInfo.Interpolation}"
+                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                    <ComboBox.ItemContainerStyle>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <Setter Property="Height" Value="30"></Setter>
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                    <ComboBoxItem Content="最近邻插值"></ComboBoxItem>
+                    <ComboBoxItem Content="双线性插值"></ComboBoxItem>
+                    <ComboBoxItem Content="双立方插值"></ComboBoxItem>
+                    <ComboBoxItem Content="双线性插值（均值滤波）"></ComboBoxItem>
+                    <ComboBoxItem Content="双线性插值（高斯滤波）"></ComboBoxItem>
+                </hc:ComboBox>
+            </StackPanel>
             <hc:ComboBox hc:TitleElement.Title="模型算法：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
                          Width="200" Margin="10" HorizontalAlignment="Left" 
                          SelectedIndex="{Binding RegionInfo.DeepLearningInfo.AlgorithmIndex}"
@@ -91,5 +103,6 @@
             </hc:ComboBox>
             <ContentControl Grid.Row="2" prism:RegionManager.RegionName="AlgorithmRegion"/>
         </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

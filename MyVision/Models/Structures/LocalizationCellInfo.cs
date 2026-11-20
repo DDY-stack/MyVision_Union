@@ -1,4 +1,5 @@
 using HalconDotNet;
+using Models.Structures;
 using MyVision.Models;
 using MyVision.Models.Observers;
 using OnnxLibary;
@@ -7,14 +8,15 @@ using Prism.Mvvm;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using System.Windows;
+using Drawing = System.Drawing;
 
 namespace MyVision.Models.Structures
 {
@@ -89,16 +91,6 @@ namespace MyVision.Models.Structures
         {
             get { return _HalconWindowInfo; }
             set { SetProperty(ref _HalconWindowInfo, value); }
-        }
-
-        private ObservableCollection<DeepLearningInfo> globalModels = new ObservableCollection<DeepLearningInfo>();
-        /// <summary>
-        /// 全局模型
-        /// </summary>
-        public ObservableCollection<DeepLearningInfo> GlobalModels
-        {
-            get { return globalModels; }
-            set { SetProperty(ref globalModels, value); }
         }
 
         private List<string> imageIndex_Cell = new List<string>();
@@ -259,10 +251,6 @@ namespace MyVision.Models.Structures
 
         public void Init()
         {
-            foreach (var model in GlobalModels)
-            {
-                model.Init();
-            }
             foreach (var region in HalconWindowInfo.Regions)
             {
                 region.Init(ProcessInfo);
@@ -278,6 +266,24 @@ namespace MyVision.Models.Structures
             if (ProcessInfo.IsPosition)
             {
                 ProcessInfo.Position(ref RunImage);
+                if (ProcessInfo.IsCheckPositionSize && !ProcessInfo.IsPositionSizeOk(RunImage, out string sizeMsg))
+                {
+                    if (!HalconWindowInfo.ShowImage(RunImage))
+                    {
+                        RunImage.Dispose();
+                        return false;
+                    }
+                    try
+                    {
+                        HalconWindowInfo.WindowControlWPF.HalconWindow.SetFont($"Arial-{GlobalData.Instance.sysInfo.WindowResultSize}");
+                        HalconWindowInfo.WindowControlWPF.HalconWindow.DispText("NG", "window", 10f, 10, new HTuple("#FFFFFF"), new HTuple("box_color", "shadow"), new HTuple("#FF0000", "false"));
+                    }
+                    catch { }
+                    UiLog.Post($"{CellName} 定位裁剪尺寸超差 {sizeMsg}");
+                    SaveRunImages(RunImage, imageInfo, false, Array.Empty<(DeepLearningInfo, List<OnnxResult>)>(), Array.Empty<(TemplateMatchingInfo, TemplateMatchResult)>());
+                    RunImage.Dispose();
+                    return false;
+                }
             }
             //界面显示
             if (!HalconWindowInfo.ShowImage(RunImage)) { return false; }
@@ -286,16 +292,21 @@ namespace MyVision.Models.Structures
             var halconImageLock = new object();
             var regionResults = new ConcurrentDictionary<RegionInfo, bool>();
             var drawResults = new ConcurrentBag<(DeepLearningInfo DeepLearning, List<OnnxResult> Datas)>();
+            var matchDraws = new ConcurrentBag<(TemplateMatchingInfo Info, TemplateMatchResult Result)>();
 
             bool ShouldRunForImage(RegionInfo r)
             {
-                if (!r.IsRun)
+                if (r == null || !r.IsRun)
                     return false;
-                return r.ImageId != null && r.ImageId.Contains(imageInfo.key);
+                if (imageInfo?.BnCycle != null)
+                    return r.ModeIndex == 2 && imageInfo.BnCycle.ContainsRegion(r.RegionKey);
+                return r.ImageId != null && imageInfo?.key != null && r.ImageId.Contains(imageInfo.key);
             }
 
+            var runRegions = HalconWindowInfo?.Regions?.Where(ShouldRunForImage).ToList()
+                ?? new List<RegionInfo>();
             Parallel.ForEach(
-                HalconWindowInfo.Regions.Where(ShouldRunForImage),
+                runRegions,
                 regionInfo =>
                 {
                     HObject imagePart = null;
@@ -315,58 +326,22 @@ namespace MyVision.Models.Structures
                         }
                         else if (regionInfo.ModeIndex == 1 || regionInfo.ModeIndex == 5)//模型推理 / AI抓边
                         {
+                            var deepLearning = regionInfo.DeepLearningInfo;
                             var datas = regionInfo.RunDeepLearning(imagePart, ProcessInfo.PixelResolution);
-                            if (regionInfo.PersonalizedConfig.CYsteel.IsCY && !regionInfo.IsGrabEdge)
-                            {
-                                lock (halconImageLock)
-                                {
-                                    regionInfo.PersonalizedConfig.CYsteel.Filtering_CYsteel(
-                                        ref datas, RunImage, regionInfo.ImageId.IndexOf(imageInfo.key));
-                                }
-                            }
                             lock (halconWindow)
                             {
-                                regionInfo.DeepLearningInfo.DisplayYoloResult(
+                                deepLearning.DisplayYoloResult(
                                     datas,
                                     HalconWindowInfo.WindowControlWPF,
                                     RunImage,
                                     regionInfo.X1,
                                     regionInfo.Y1);
                             }
-                            if (regionInfo.PersonalizedConfig.CYsteel.IsCY && !regionInfo.IsGrabEdge)
+                            if (deepLearning.IsClassification)
                             {
-                                bool cyresult = true;
-                                var pointList = new List<int>
-                                {
-                                    regionInfo.PersonalizedConfig.CYsteel.OKIndex,
-                                    regionInfo.PersonalizedConfig.CYsteel.BlueIndex,
-                                    regionInfo.PersonalizedConfig.CYsteel.BlackIndex,
-                                    regionInfo.PersonalizedConfig.CYsteel.SolderIndex,
-                                    regionInfo.PersonalizedConfig.CYsteel.UnplumpIndex
-                                };
-                                int count = datas.Count(d => pointList.Contains((int)d.basic.Label + 1));
-                                if (datas.Count == count)
-                                {
-                                    if (regionInfo.PersonalizedConfig.CYsteel.PointNums[regionInfo.ImageId.IndexOf(imageInfo.key)] <= count)
-                                    {
-                                        cyresult = true;
-                                    }
-                                    else
-                                    {
-                                        cyresult = false;
-                                    }
-                                    if (cyresult)
-                                    {
-                                        cyresult = regionInfo.PersonalizedConfig.CYsteel.CheckYOLOGroups(datas);
-                                    }
-                                }
-                                else
-                                {
-                                    cyresult = false;
-                                }
-                                regionResults[regionInfo] = cyresult;
+                                regionResults[regionInfo] = datas.Count > 0 && deepLearning.IsClassificationOk(datas[0]);
                             }
-                            else if (regionInfo.IsGrabEdge || regionInfo.DeepLearningInfo.AlgorithmIndex == 3)
+                            else if (regionInfo.IsGrabEdge || deepLearning.AlgorithmIndex == 3)
                             {
                                 regionResults[regionInfo] = true;
                             }
@@ -374,30 +349,42 @@ namespace MyVision.Models.Structures
                             {
                                 regionResults[regionInfo] = datas.Count == 0;
                             }
-                            drawResults.Add((regionInfo.DeepLearningInfo, datas));
+                            drawResults.Add((deepLearning, datas));
                         }
                         else if (regionInfo.ModeIndex == 2)//模板匹配
                         {
-                            HObject searchImage = null;
+                            TemplateMatchResult matchResult = null;
+                            bool queued = false;
                             try
                             {
                                 lock (halconImageLock)
                                 {
-                                    if (regionInfo.FinalRegion != null && regionInfo.FinalRegion.IsInitialized())
-                                        HOperatorSet.ReduceDomain(RunImage, regionInfo.FinalRegion, out searchImage);
-                                    else
-                                        HOperatorSet.CopyImage(RunImage, out searchImage);
+                                    matchResult = regionInfo.RunTemplateMatching(imagePart);
                                 }
-                                var matchResult = regionInfo.RunTemplateMatching(searchImage);
+                                matchResult.ShiftToFullImage(regionInfo.Y1, regionInfo.X1);
                                 lock (halconWindow)
                                 {
-                                    regionInfo.TemplateMatchingInfo.Display(matchResult, HalconWindowInfo.WindowControlWPF);
+                                    regionInfo.TemplateMatchingInfo.Display(
+                                        matchResult,
+                                        HalconWindowInfo.WindowControlWPF);
                                 }
                                 regionResults[regionInfo] = matchResult.IsOk;
+                                matchDraws.Add((regionInfo.TemplateMatchingInfo, matchResult));
+                                queued = true;
+                                string writeLog = imageInfo.BnCycle == null
+                                    ? regionInfo.TemplateMatchingInfo.WriteMatchResultToModbus(matchResult) : "";
+                                if (!string.IsNullOrWhiteSpace(writeLog))
+                                    UiLog.Post($"{regionInfo.Name} {writeLog}");
                             }
-                            finally
+                            catch
                             {
-                                searchImage?.Dispose();
+                                if (!queued)
+                                    matchResult?.DisposeDefects();
+                                regionResults[regionInfo] = false;
+                                string ngLog = imageInfo.BnCycle == null
+                                    ? regionInfo.TemplateMatchingInfo.WriteMatchResultToModbus(matchResult, error: true) : "";
+                                if (!string.IsNullOrWhiteSpace(ngLog))
+                                    UiLog.Post($"{regionInfo.Name} {ngLog}");
                             }
                         }
                         else if (regionInfo.ModeIndex == 3)//脚本函数
@@ -426,21 +413,34 @@ namespace MyVision.Models.Structures
                             && regionResults.TryGetValue(regionInfo, out bool regionOk)
                             && !regionOk)
                         {
-                            SaveNgImagePart(imagePart, regionInfo, imageInfo.key);
+                            SaveNgImagePart(RunImage, regionInfo, imageInfo.key);
                         }
+                    }
+                    catch
+                    {
+                        regionResults[regionInfo] = false;
                     }
                     finally
                     {
-                        imagePart?.Dispose();
+                        try { imagePart?.Dispose(); }
+                        finally
+                        {
+                            if (imageInfo.BnCycle != null)
+                                imageInfo.BnCycle.ReportResult(regionInfo.RegionKey,
+                                    regionResults.TryGetValue(regionInfo, out bool ok) && ok);
+                        }
                     }
                 });
-            FlushGrabEdgeTimingLogs(ShouldRunForImage);
+            if (runRegions.Any(r => r.IsGrabEdge))
+                FlushGrabEdgeTimingLogs(ShouldRunForImage);
             List<bool> result = new List<bool>();
-            foreach (var regionInfo in HalconWindowInfo.Regions)
+            foreach (var regionInfo in runRegions)
             {
                 if (ShouldRunForImage(regionInfo))
                 {
-                    result.Add(regionResults[regionInfo]);
+                    if (!regionResults.TryGetValue(regionInfo, out bool ok))
+                        ok = false;
+                    result.Add(ok);
                 }
             }
 
@@ -491,16 +491,38 @@ namespace MyVision.Models.Structures
                     HalconWindowInfo.WindowControlWPF.HalconWindow.DispText("NG", "window", 10f, 10, new HTuple("#FFFFFF"), new HTuple("box_color", "shadow"), new HTuple("#FF0000", "false"));
                 }
             }
-            SaveRunImages(RunImage, imageInfo, allOk, drawResults);
-            RunImage.Dispose();
+            try
+            {
+                SaveRunImages(RunImage, imageInfo, allOk, drawResults, matchDraws);
+            }
+            finally
+            {
+                foreach (var item in matchDraws)
+                    item.Result?.DisposeDefects();
+                RunImage.Dispose();
+            }
             return allOk;
         }
 
         void FlushGrabEdgeTimingLogs(Func<RegionInfo, bool> shouldRun)
         {
-            foreach (var regionInfo in HalconWindowInfo.Regions.Where(shouldRun))
+            var regions = HalconWindowInfo?.Regions;
+            if (regions == null || shouldRun == null)
+                return;
+            foreach (var regionInfo in regions)
             {
-                IEnumerable<string>? lines = null;
+                if (regionInfo == null || !regionInfo.IsGrabEdge || regionInfo.DeepLearningInfo?.OnnxModel == null)
+                    continue;
+                try
+                {
+                    if (!shouldRun(regionInfo))
+                        continue;
+                }
+                catch
+                {
+                    continue;
+                }
+                IEnumerable<string> lines = null;
                 if (regionInfo.DeepLearningInfo.OnnxModel is HrnetCurveHeatmap hrnet)
                     lines = hrnet.LastTimingLogs;
                 else if (regionInfo.DeepLearningInfo.OnnxModel is VitPose vit)
@@ -512,7 +534,8 @@ namespace MyVision.Models.Structures
         }
 
         void SaveRunImages(HObject runImage, ImageInfo imageInfo, bool allOk,
-            IEnumerable<(DeepLearningInfo DeepLearning, List<OnnxResult> Datas)> drawResults)
+            IEnumerable<(DeepLearningInfo DeepLearning, List<OnnxResult> Datas)> drawResults,
+            IEnumerable<(TemplateMatchingInfo Info, TemplateMatchResult Result)> matchDraws = null)
         {
             bool saveRaw = allOk ? ProcessInfo.IsSaveOKImage : ProcessInfo.IsSaveNGImage;
             bool saveResult = allOk ? ProcessInfo.IsSaveOKResult : ProcessInfo.IsSaveNGResult;
@@ -522,36 +545,66 @@ namespace MyVision.Models.Structures
             try
             {
                 string baseName = imageInfo.key;
-                if (GlobalData.Instance.sysInfo.IsCy)
-                {
-                    var index = int.Parse(imageInfo.key.Substring(0, 1));
-                    var imgindex = int.Parse(imageInfo.key.Substring(2));
-                    baseName = GlobalData.Instance.globalCYsteel.HandleNewImg(index, imgindex) + imageInfo.key.Substring(1);
-                }
                 string okng = allOk ? "OK" : "NG";
+                bool saveByQr = ProcessInfo.IsSaveByQrCode && !string.IsNullOrWhiteSpace(imageInfo.Code);
 
                 lock (SaveImageLock)
                 {
+                    if (saveRaw && string.IsNullOrWhiteSpace(ProcessInfo.ImageSavePath))
+                        throw new ArgumentException("目标保存目录不能为空。", nameof(ProcessInfo.ImageSavePath));
+                    if (saveResult && string.IsNullOrWhiteSpace(ProcessInfo.ResultSavePath))
+                        throw new ArgumentException("结果保存目录不能为空。", nameof(ProcessInfo.ResultSavePath));
+
+                    string rawDir = null;
+                    string resultDir = null;
+                    if (saveByQr)
+                    {
+                        if (saveRaw)
+                            rawDir = ResolveQrSaveDirectory(ProcessInfo.ImageSavePath, imageInfo.Code, baseName);
+                        if (saveResult)
+                            resultDir = ResolveQrSaveDirectory(ProcessInfo.ResultSavePath, imageInfo.Code, baseName);
+                    }
+
                     if (saveRaw)
                     {
-                        if (string.IsNullOrWhiteSpace(ProcessInfo.ImageSavePath))
-                            throw new ArgumentException("目标保存目录不能为空。", nameof(ProcessInfo.ImageSavePath));
                         Directory.CreateDirectory(ProcessInfo.ImageSavePath);
-                        var saveDir = CheckAndCreateDateFolder(ProcessInfo.ImageSavePath, imageInfo.key);
-                        int nextNumber = Directory.Exists(saveDir) ? Directory.GetFiles(saveDir).Length + 1 : 1;
                         var (format, extension, fill) = ProcessInfo.GetRawSaveFormat();
-                        string filePath = Path.Combine(saveDir, $"{baseName}_{nextNumber}_{okng}.{extension}");
+                        string saveDir;
+                        string fileName;
+                        if (saveByQr)
+                        {
+                            saveDir = rawDir;
+                            Directory.CreateDirectory(saveDir);
+                            fileName = $"{SanitizeFolderName(baseName)}_{SanitizeFolderName(imageInfo.Code)}.{extension}";
+                        }
+                        else
+                        {
+                            saveDir = CheckAndCreateDateFolder(ProcessInfo.ImageSavePath, imageInfo.key);
+                            int nextNumber = Directory.Exists(saveDir) ? Directory.GetFiles(saveDir).Length + 1 : 1;
+                            fileName = $"{baseName}_{nextNumber}_{okng}.{extension}";
+                        }
+                        string filePath = Path.Combine(saveDir, fileName);
                         HOperatorSet.WriteImage(imageInfo.Image, format, fill, filePath);
                     }
 
                     if (saveResult)
                     {
-                        if (string.IsNullOrWhiteSpace(ProcessInfo.ResultSavePath))
-                            throw new ArgumentException("结果保存目录不能为空。", nameof(ProcessInfo.ResultSavePath));
                         Directory.CreateDirectory(ProcessInfo.ResultSavePath);
-                        var saveDir = CheckAndCreateDateFolder(ProcessInfo.ResultSavePath, imageInfo.key);
-                        int nextNumber = Directory.Exists(saveDir) ? Directory.GetFiles(saveDir).Length + 1 : 1;
-                        string filePath = Path.Combine(saveDir, $"{baseName}_{nextNumber}_{okng}.jpg");
+                        string saveDir;
+                        string fileName;
+                        if (saveByQr)
+                        {
+                            saveDir = resultDir;
+                            Directory.CreateDirectory(saveDir);
+                            fileName = $"{SanitizeFolderName(baseName)}_{SanitizeFolderName(imageInfo.Code)}.jpg";
+                        }
+                        else
+                        {
+                            saveDir = CheckAndCreateDateFolder(ProcessInfo.ResultSavePath, imageInfo.key);
+                            int nextNumber = Directory.Exists(saveDir) ? Directory.GetFiles(saveDir).Length + 1 : 1;
+                            fileName = $"{baseName}_{nextNumber}_{okng}.jpg";
+                        }
+                        string filePath = Path.Combine(saveDir, fileName);
 
                         HOperatorSet.GetImageSize(runImage, out HTuple imgW, out HTuple imgH);
                         int width = imgW.I, height = imgH.I;
@@ -573,12 +626,48 @@ namespace MyVision.Models.Structures
                             Cv2.Merge(new Mat[] { bView.Clone(), gView.Clone(), rView.Clone() }, canvas);
                         }
 
-                        var boxColor = new Scalar(0, 0, 255);
+                        var sys = GlobalData.Instance.sysInfo;
+                        var boxColor = BgrFromHex(sys.BackgroundColor, new Scalar(196, 196, 196));
+                        var textColor = BgrFromHex(sys.ForegroundColor, new Scalar(26, 26, 26));
                         var maskColor = new Scalar(0, 165, 255);
+                        var grabEdgeColor = new Scalar(0, 165, 255);
+                        double labelScale = Math.Max(0.4, sys.LabelsSize / 22.0);
+                        int labelThickness = sys.LabelsSize >= 24 ? 2 : 1;
+                        const int resultInset = 10;
+                        double resultScale = Math.Max(0.8, sys.WindowResultSize / 28.0);
                         foreach (var (deepLearning, datas) in drawResults)
                         {
                             foreach (var data in datas)
                             {
+                                if (deepLearning.IsClassification)
+                                {
+                                    string message = deepLearning.BuildClassificationMessage(data);
+                                    int labelLeft = (int)data.basic.X1;
+                                    int labelTop = (int)(sys.LabelsPosition == 1 ? data.basic.Y2 : data.basic.Y1);
+                                    var resultSize = Cv2.GetTextSize(okng, HersheyFonts.HersheySimplex, resultScale, 2, out int baseline);
+                                    int resultBottom = resultInset + resultSize.Height + baseline + 6;
+                                    if (labelLeft < resultInset + resultSize.Width + 6 && labelTop < resultBottom)
+                                        labelTop = resultBottom + 2;
+                                    var statusColor = deepLearning.IsClassificationOk(data)
+                                        ? new Scalar(0, 128, 0) : new Scalar(0, 0, 255);
+                                    DrawBoxedText(canvas, message, labelLeft, labelTop,
+                                        new Scalar(255, 255, 255), statusColor, labelScale, labelThickness, allowUnicode: true);
+                                    continue;
+                                }
+                                if (deepLearning.IsGrabEdgeAlgorithm)
+                                {
+                                    foreach (var (index, point) in deepLearning.SelectGrabEdgePoints(data.pose))
+                                    {
+                                        if (point.X < 0 || point.X >= width || point.Y < 0 || point.Y >= height)
+                                            continue;
+                                        int x = (int)Math.Round(point.X);
+                                        int y = (int)Math.Round(point.Y);
+                                        if (x >= 0 && x < width && y >= 0 && y < height)
+                                            Cv2.Circle(canvas, new OpenCvSharp.Point(x, y), 2, grabEdgeColor, -1);
+                                        DrawBoxedText(canvas, index.ToString(), x + 2, y - 4, textColor, boxColor, labelScale, labelThickness);
+                                    }
+                                    continue;
+                                }
                                 if (data.basic.Label < 0 || data.basic.Label >= deepLearning.LabelInfoList.Count)
                                     continue;
                                 if (!deepLearning.LabelInfoList[data.basic.Label].IsDraw)
@@ -609,13 +698,39 @@ namespace MyVision.Models.Structures
                                     }
                                 }
                                 Cv2.Rectangle(canvas, new OpenCvSharp.Point(x1, y1), new OpenCvSharp.Point(x2, y2), boxColor, 2);
-                                string label = deepLearning.BuildResultLabelMessage(data);
-                                int textY = Math.Max(y1 - 6, 12);
-                                Cv2.PutText(canvas, label, new OpenCvSharp.Point(x1, textY), HersheyFonts.HersheySimplex, 0.6, boxColor, 2);
+                                BeautyNeedleInspector.DrawMeasurement(canvas, data.NeedleMeasurement);
+                                string label = deepLearning.BuildResultLabelMessage(data, asciiMeasurement: true);
+                                int textTop = sys.LabelsPosition == 1 ? y2 : y1;
+                                DrawBoxedText(canvas, label, x1, textTop, textColor, boxColor, labelScale, labelThickness);
                             }
                         }
-                        Cv2.PutText(canvas, okng, new OpenCvSharp.Point(10, 40), HersheyFonts.HersheySimplex, 1.5,
-                            allOk ? new Scalar(0, 200, 0) : new Scalar(0, 0, 255), 3);
+                        if (matchDraws != null)
+                        {
+                            var matchText = new Scalar(255, 255, 255);
+                            foreach (var (_, match) in matchDraws)
+                            {
+                                if (!match.IsFound || match.Hits == null)
+                                    continue;
+                                var matchBox = match.IsOk ? new Scalar(0, 200, 0) : new Scalar(0, 0, 255);
+                                var crossColor = new Scalar(255, 255, 0);
+                                var missingColor = new Scalar(255, 0, 0);
+                                var fatColor = new Scalar(0, 165, 255);
+                                foreach (var hit in match.Hits)
+                                {
+                                    DrawRegionOutline(canvas, hit.MissingRegion, missingColor);
+                                    DrawRegionOutline(canvas, hit.FatRegion, fatColor);
+                                    int mx = Math.Clamp((int)Math.Round(hit.Column), 0, width - 1);
+                                    int my = Math.Clamp((int)Math.Round(hit.Row), 0, height - 1);
+                                    Cv2.DrawMarker(canvas, new OpenCvSharp.Point(mx, my), crossColor, MarkerTypes.Cross, 60, 2);
+                                    string matchLabel = $"X:{hit.Column:F1}  Y:{hit.Row:F1}  A:{hit.Angle:F2}  S:{hit.Score:F3}";
+                                    if (match.DefectChecked)
+                                        matchLabel += $"  Missing:{hit.MissingArea:F0}  Extra:{hit.FatArea:F0}";
+                                    DrawBoxedText(canvas, matchLabel, mx + 8, my + 8, matchText, matchBox, 16 / 22.0, 1);
+                                }
+                            }
+                        }
+                        var resultBox = allOk ? new Scalar(0, 255, 0) : new Scalar(0, 0, 255);
+                        DrawBoxedText(canvas, okng, resultInset, resultInset, new Scalar(255, 255, 255), resultBox, resultScale, 2);
                         Cv2.ImWrite(filePath, canvas);
                         canvas.Dispose();
                     }
@@ -683,14 +798,15 @@ namespace MyVision.Models.Structures
         static readonly object SaveImageLock = new object();
         static readonly object SaveNgImagePartLock = new object();
 
-        void SaveNgImagePart(HObject imagePart, RegionInfo regionInfo, string imageKey)
+        void SaveNgImagePart(HObject sourceImage, RegionInfo regionInfo, string imageKey)
         {
-            if (imagePart == null || !imagePart.IsInitialized())
+            if (!ProcessInfo.IsSaveNgImagePart || sourceImage == null || !sourceImage.IsInitialized())
                 return;
             try
             {
                 if (string.IsNullOrWhiteSpace(ProcessInfo.NgImagePartSavePath))
                     throw new ArgumentException("NG区域保存目录不能为空。", nameof(ProcessInfo.NgImagePartSavePath));
+                using var imagePart = regionInfo.GetNgImagePart(sourceImage, ProcessInfo.IsFillNgImagePartMaskGray);
                 var (format, extension, fill) = ProcessInfo.GetRawSaveFormat();
                 string regionName = SanitizeFolderName(
                     string.IsNullOrWhiteSpace(regionInfo.Name) ? $"region{regionInfo.Index}" : regionInfo.Name);
@@ -706,6 +822,38 @@ namespace MyVision.Models.Structures
             {
                 UiLog.Post($"{CellName} {regionInfo.Name} 保存NG裁剪图失败 {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// 按二维码选文件夹。同一图片 id 已在该二维码目录里时，改用 二维码_1、二维码_2。
+        /// 原图和结果图在写入前各自解析，同一次测量会落在同一级目录。
+        /// </summary>
+        static string ResolveQrSaveDirectory(string rootPath, string code, string imageId)
+        {
+            string safeCode = SanitizeFolderName(code);
+            string safeId = SanitizeFolderName(imageId);
+            string dayDir = Path.Combine(rootPath, DateTime.Now.ToString("yyyy.MM.dd"));
+            Directory.CreateDirectory(dayDir);
+            string prefix = $"{safeId}_{safeCode}.";
+
+            string baseFolder = Path.Combine(dayDir, safeCode);
+            if (!QrFolderHasImage(baseFolder, prefix))
+                return baseFolder;
+
+            for (int i = 1; ; i++)
+            {
+                string folder = Path.Combine(dayDir, $"{safeCode}_{i}");
+                if (!QrFolderHasImage(folder, prefix))
+                    return folder;
+            }
+        }
+
+        static bool QrFolderHasImage(string folder, string filePrefix)
+        {
+            if (!Directory.Exists(folder))
+                return false;
+            return Directory.EnumerateFiles(folder).Any(path =>
+                Path.GetFileName(path).StartsWith(filePrefix, StringComparison.OrdinalIgnoreCase));
         }
 
         /// <summary>
@@ -737,6 +885,139 @@ namespace MyVision.Models.Structures
             }
 
             return fullFolderPath;
+        }
+
+        static void DrawRegionOutline(Mat canvas, HObject region, Scalar color)
+        {
+            if (canvas == null || canvas.Empty() || region == null || !region.IsInitialized())
+                return;
+            HObject contours = null;
+            try
+            {
+                HOperatorSet.AreaCenter(region, out HTuple area, out _, out _);
+                if (area == null || area.Length == 0 || area.TupleSum().D <= 0)
+                    return;
+                HOperatorSet.GenContourRegionXld(region, out contours, "border");
+                HOperatorSet.CountObj(contours, out HTuple count);
+                int width = canvas.Width;
+                int height = canvas.Height;
+                for (int i = 1; i <= count.I; i++)
+                {
+                    HOperatorSet.SelectObj(contours, out HObject one, i);
+                    try
+                    {
+                        HOperatorSet.GetContourXld(one, out HTuple rows, out HTuple cols);
+                        if (rows.Length < 2)
+                            continue;
+                        var points = new OpenCvSharp.Point[rows.Length];
+                        for (int k = 0; k < rows.Length; k++)
+                        {
+                            int x = Math.Clamp((int)Math.Round(cols[k].D), 0, width - 1);
+                            int y = Math.Clamp((int)Math.Round(rows[k].D), 0, height - 1);
+                            points[k] = new OpenCvSharp.Point(x, y);
+                        }
+                        Cv2.Polylines(canvas, new[] { points }, true, color, 2, LineTypes.AntiAlias);
+                    }
+                    finally
+                    {
+                        one.Dispose();
+                    }
+                }
+            }
+            catch
+            {
+            }
+            finally
+            {
+                contours?.Dispose();
+            }
+        }
+
+        static void DrawBoxedText(Mat image, string text, int left, int top, Scalar textColor, Scalar boxColor,
+            double scale, int thickness, bool allowUnicode = false)
+        {
+            if (image == null || image.Empty() || string.IsNullOrEmpty(text))
+                return;
+            if (allowUnicode && text.Any(character => character > 127))
+            {
+                DrawUnicodeBoxedText(image, text, left, top, textColor, boxColor, scale, thickness);
+                return;
+            }
+            var size = Cv2.GetTextSize(text, HersheyFonts.HersheySimplex, scale, thickness, out int baseline);
+            int pad = 3;
+            int boxW = size.Width + pad * 2;
+            int boxH = size.Height + baseline + pad * 2;
+            if (boxW <= 1 || boxH <= 1 || image.Cols <= 1 || image.Rows <= 1)
+                return;
+            int x = Math.Clamp(left, 0, image.Cols - 1);
+            int y = Math.Clamp(top, 0, image.Rows - 1);
+            if (x + boxW > image.Cols)
+                x = Math.Max(0, image.Cols - boxW);
+            if (y + boxH > image.Rows)
+                y = Math.Max(0, image.Rows - boxH);
+            boxW = Math.Min(boxW, image.Cols - x);
+            boxH = Math.Min(boxH, image.Rows - y);
+            if (boxW <= 1 || boxH <= 1)
+                return;
+            Cv2.Rectangle(image, new OpenCvSharp.Rect(x, y, boxW, boxH), boxColor, -1);
+            Cv2.PutText(image, text, new OpenCvSharp.Point(x + pad, y + pad + size.Height),
+                HersheyFonts.HersheySimplex, scale, textColor, thickness, LineTypes.AntiAlias);
+        }
+
+        static void DrawUnicodeBoxedText(Mat image, string text, int left, int top, Scalar textColor, Scalar boxColor,
+            double scale, int thickness)
+        {
+            const int padding = 3;
+            const Drawing.Imaging.PixelFormat format = Drawing.Imaging.PixelFormat.Format24bppRgb;
+            using var font = new Drawing.Font(Drawing.SystemFonts.MessageBoxFont.FontFamily, (float)(scale * 28),
+                thickness > 1 ? Drawing.FontStyle.Bold : Drawing.FontStyle.Regular, Drawing.GraphicsUnit.Pixel);
+            using var measurement = new Drawing.Bitmap(1, 1, format);
+            using var measurementGraphics = Drawing.Graphics.FromImage(measurement);
+            var textSize = measurementGraphics.MeasureString(text, font);
+            int width = Math.Min((int)Math.Ceiling(textSize.Width) + padding * 2, image.Cols);
+            int height = Math.Min((int)Math.Ceiling(textSize.Height) + padding * 2, image.Rows);
+            int x = Math.Clamp(left, 0, image.Cols - width);
+            int y = Math.Clamp(top, 0, image.Rows - height);
+
+            using var label = new Drawing.Bitmap(width, height, format);
+            using (var graphics = Drawing.Graphics.FromImage(label))
+            using (var brush = new Drawing.SolidBrush(ToDrawingColor(textColor)))
+            {
+                graphics.Clear(ToDrawingColor(boxColor));
+                graphics.TextRenderingHint = Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                graphics.DrawString(text, font, brush, padding, padding);
+            }
+
+            var pixels = label.LockBits(new Drawing.Rectangle(0, 0, width, height),
+                Drawing.Imaging.ImageLockMode.ReadOnly, format);
+            try
+            {
+                using var labelView = new Mat(height, width, MatType.CV_8UC3, pixels.Scan0, pixels.Stride);
+                using var destination = image[new OpenCvSharp.Rect(x, y, width, height)];
+                labelView.CopyTo(destination);
+            }
+            finally
+            {
+                label.UnlockBits(pixels);
+            }
+
+            static Drawing.Color ToDrawingColor(Scalar bgr) => Drawing.Color.FromArgb((int)bgr.Val2, (int)bgr.Val1, (int)bgr.Val0);
+        }
+
+        static Scalar BgrFromHex(string hex, Scalar fallback)
+        {
+            if (string.IsNullOrWhiteSpace(hex))
+                return fallback;
+            string s = hex.Trim();
+            if (s.StartsWith("#"))
+                s = s.Substring(1);
+            if (s.Length != 6)
+                return fallback;
+            if (!byte.TryParse(s.Substring(0, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte r)
+                || !byte.TryParse(s.Substring(2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte g)
+                || !byte.TryParse(s.Substring(4, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte b))
+                return fallback;
+            return new Scalar(b, g, r);
         }
 
         static string SanitizeFolderName(string name)

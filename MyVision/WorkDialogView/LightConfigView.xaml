@@ -8,7 +8,7 @@
              xmlns:hc="https://handyorg.github.io/handycontrol"
              xmlns:prism="http://prismlibrary.com/"
              xmlns:md="clr-namespace:MyVision.Models"
-             mc:Ignorable="d" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+             mc:Ignorable="d" MinWidth="740" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
     <Grid>
         <Grid>
             <Grid.ColumnDefinitions>
@@ -47,7 +47,7 @@
                     <ComboBoxItem Content="38400"></ComboBoxItem>
                 </hc:ComboBox>
                 <hc:TextBox hc:TitleElement.Title="数据位：" hc:TitleElement.TitleWidth="70" hc:TitleElement.TitlePlacement="Left"
-                            Text="{Binding LightInfo.Data}" Margin="40,10,20,10"
+                            Text="{Binding LightInfo.Data, UpdateSourceTrigger=PropertyChanged}" Margin="40,10,20,10"
                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
                 <hc:ComboBox hc:TitleElement.Title="奇偶位：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="90" 
@@ -105,64 +105,53 @@
                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
                     <Slider hc:TipElement.Visibility="Visible" hc:TipElement.Placement="Bottom" hc:TipElement.StringFormat="#0" 
-                            Minimum="0" Maximum="255" Width="130" VerticalAlignment="Center" Value="{Binding LightInfo.Brightness1}"
+                            Minimum="0" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" Width="130" VerticalAlignment="Center" Value="{Binding LightInfo.Brightness1}"
                             Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}">
-                        <i:Interaction.Triggers>
-                            <i:EventTrigger EventName="ValueChanged">
-                                <prism:InvokeCommandAction Command="{Binding SliderValueChangedCmd}"/>
-                            </i:EventTrigger>
-                        </i:Interaction.Triggers>
                     </Slider>
-                    <TextBox Text="{Binding LightInfo.Brightness1}" Width="70" ></TextBox>
+                    <TextBox Text="{Binding LightInfo.Brightness1, UpdateSourceTrigger=PropertyChanged}" Width="70" ></TextBox>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="20,5">
                     <TextBlock Text="通道二：" VerticalAlignment="Center" Width="70"
                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
                     <Slider hc:TipElement.Visibility="Visible" hc:TipElement.Placement="Bottom" hc:TipElement.StringFormat="#0" 
-                            Minimum="0" Maximum="255" Width="130" VerticalAlignment="Center" Value="{Binding LightInfo.Brightness2}"
+                            Minimum="0" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" Width="130" VerticalAlignment="Center" Value="{Binding LightInfo.Brightness2}"
                             Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}">
-                        <i:Interaction.Triggers>
-                            <i:EventTrigger EventName="ValueChanged">
-                                <prism:InvokeCommandAction Command="{Binding SliderValueChangedCmd}"/>
-                            </i:EventTrigger>
-                        </i:Interaction.Triggers>
                     </Slider>
-                    <TextBox Text="{Binding LightInfo.Brightness2}" Width="70" ></TextBox>
+                    <TextBox Text="{Binding LightInfo.Brightness2, UpdateSourceTrigger=PropertyChanged}" Width="70" ></TextBox>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="20,5">
                     <TextBlock Text="通道三：" VerticalAlignment="Center" Width="70"
                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
                     <Slider hc:TipElement.Visibility="Visible" hc:TipElement.Placement="Bottom" hc:TipElement.StringFormat="#0" 
-                            Minimum="0" Maximum="255" Width="130" VerticalAlignment="Center" Value="{Binding LightInfo.Brightness3}"
+                            Minimum="0" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" Width="130" VerticalAlignment="Center" Value="{Binding LightInfo.Brightness3}"
                             Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}">
-                        <i:Interaction.Triggers>
-                            <i:EventTrigger EventName="ValueChanged">
-                                <prism:InvokeCommandAction Command="{Binding SliderValueChangedCmd}"/>
-                            </i:EventTrigger>
-                        </i:Interaction.Triggers>
                     </Slider>
-                    <TextBox Text="{Binding LightInfo.Brightness3}" Width="70" ></TextBox>
+                    <TextBox Text="{Binding LightInfo.Brightness3, UpdateSourceTrigger=PropertyChanged}" Width="70" ></TextBox>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="20,5">
                     <TextBlock Text="通道四：" VerticalAlignment="Center" Width="70"
                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
                     <Slider hc:TipElement.Visibility="Visible" hc:TipElement.Placement="Bottom" hc:TipElement.StringFormat="#0" 
-                            Minimum="0" Maximum="255" Width="130" VerticalAlignment="Center" Value="{Binding LightInfo.Brightness4}"
+                            Minimum="0" Maximum="255" IsSnapToTickEnabled="True" TickFrequency="1" Width="130" VerticalAlignment="Center" Value="{Binding LightInfo.Brightness4}"
                             Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}">
-                        <i:Interaction.Triggers>
-                            <i:EventTrigger EventName="ValueChanged">
-                                <prism:InvokeCommandAction Command="{Binding SliderValueChangedCmd}"/>
-                            </i:EventTrigger>
-                        </i:Interaction.Triggers>
                     </Slider>
-                    <TextBox Text="{Binding LightInfo.Brightness4}" Width="70" ></TextBox>
+                    <TextBox Text="{Binding LightInfo.Brightness4, UpdateSourceTrigger=PropertyChanged}" Width="70" ></TextBox>
                 </StackPanel>
-                <CheckBox Content="光源使能" IsChecked="{Binding LightInfo.IsLight}" FontSize="15" Margin="20,5"
-                          Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                          Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
+                <StackPanel Orientation="Horizontal" Margin="20,10">
+                    <TextBlock Text="工作模式：" VerticalAlignment="Center"/>
+                    <ComboBox Width="220" SelectedIndex="{Binding LightInfo.ModeIndex}">
+                        <ComboBoxItem Content="常亮（随软件启停）"/>
+                        <ComboBoxItem Content="拍照前亮，拍照后灭"/>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="20,5">
+                    <TextBlock Text="亮灯等待（毫秒）：" VerticalAlignment="Center"/>
+                    <TextBox Width="80" Text="{Binding LightInfo.SettleMilliseconds, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+
             </StackPanel>
         </Grid>
     </Grid>

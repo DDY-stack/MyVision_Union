@@ -32,6 +32,12 @@ namespace OnnxLibary.Yolo
             version = ver;
         }
 
+        public void Dispose()
+        {
+            inferenceSession?.Dispose();
+            inferenceSession = null;
+        }
+
         public List<OnnxResult> Predict(DenseTensor<float> ImageTensor, float[] confidences, float iouThreshold)
         {
             IReadOnlyCollection<NamedOnnxValue> container = new List<NamedOnnxValue> { NamedOnnxValue.CreateFromTensor(inputName, ImageTensor) };

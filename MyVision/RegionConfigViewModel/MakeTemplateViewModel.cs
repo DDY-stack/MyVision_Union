@@ -15,7 +15,7 @@ using System.Windows.Threading;
 
 namespace MyVision.RegionConfigViewModel
 {
-    public class MakeTemplateViewModel : BaseDialogViewModel
+    public partial class MakeTemplateViewModel : BaseDialogViewModel
     {
         public HalconWindowInfo HalconWindowInfo { get; } = new HalconWindowInfo();
 
@@ -33,11 +33,58 @@ namespace MyVision.RegionConfigViewModel
             set
             {
                 if (SetProperty(ref drawModel, value))
+                {
                     RaisePropertyChanged(nameof(CanEdit));
+                }
             }
         }
 
-        public bool CanEdit => !DrawModel;
+        public bool CanEdit => !DrawModel && windowReady && !initializing && !isClosed;
+
+        private bool isReduceRegion;
+        public bool IsReduceRegion
+        {
+            get { return isReduceRegion; }
+            private set
+            {
+                if (SetProperty(ref isReduceRegion, value))
+                {
+                    RaisePropertyChanged(nameof(IsTemplateMode));
+                    RaisePropertyChanged(nameof(ConfirmButtonText));
+                    RaisePropertyChanged(nameof(ResetButtonText));
+                }
+            }
+        }
+
+        public bool IsTemplateMode => !IsReduceRegion;
+        public string ConfirmButtonText => IsReduceRegion ? "保存屏蔽区域" : "确定";
+        public string ResetButtonText => IsReduceRegion ? "清空屏蔽" : "恢复";
+
+        public bool IsShapeTemplate
+        {
+            get { return Info == null || Info.ModelClass != ModelClass.ncc; }
+            set
+            {
+                if (!value || Info == null)
+                    return;
+                Info.ModelClass = ModelClass.shape;
+                RaisePropertyChanged();
+                RaisePropertyChanged(nameof(IsNccTemplate));
+            }
+        }
+
+        public bool IsNccTemplate
+        {
+            get { return Info != null && Info.ModelClass == ModelClass.ncc; }
+            set
+            {
+                if (!value || Info == null)
+                    return;
+                Info.ModelClass = ModelClass.ncc;
+                RaisePropertyChanged();
+                RaisePropertyChanged(nameof(IsShapeTemplate));
+            }
+        }
 
         private bool isEditMode;
         public bool IsEditMode
@@ -110,15 +157,19 @@ namespace MyVision.RegionConfigViewModel
         HObject finalRegion = new HObject();
         HObject imageBk = new HObject();
         HObject previewImage = new HObject();
+        HObject imageDomain = new HObject();
         bool windowReady;
         bool eventsHooked;
         bool initializing;
+        bool isClosed;
+        int dialogVersion;
 
         public IEnumerable<MatchChannel> MatchChannels => Enum.GetValues(typeof(MatchChannel)).Cast<MatchChannel>();
 
         public DelegateCommand<string> DrawAndWipeCmd { get; }
         public DelegateCommand ThresholdRegionCmd { get; }
         public DelegateCommand OpeningRegionCmd { get; }
+        public DelegateCommand ClosingRegionCmd { get; }
         public DelegateCommand FillRegionCmd { get; }
         public DelegateCommand EndDrawCmd { get; }
         public DelegateCommand ConfirmCmd { get; }
@@ -129,42 +180,85 @@ namespace MyVision.RegionConfigViewModel
             DrawAndWipeCmd = new DelegateCommand<string>(StartDrawAndWipe);
             ThresholdRegionCmd = new DelegateCommand(ThresholdRegion);
             OpeningRegionCmd = new DelegateCommand(OpeningRegion);
+            ClosingRegionCmd = new DelegateCommand(ClosingRegion);
             FillRegionCmd = new DelegateCommand(FillRegion);
             EndDrawCmd = new DelegateCommand(EndDraw);
             ConfirmCmd = new DelegateCommand(Confirm);
+            InitializeContourEditor();
         }
 
         public override async void OnDialogOpened(IDialogParameters parameters)
         {
+            int version = ++dialogVersion;
+            isClosed = false;
+            initializing = true;
+            RaisePropertyChanged(nameof(CanEdit));
             try
             {
-                Info = parameters.GetValue<TemplateMatchingInfo>("TemplateMatchingInfo") ?? new TemplateMatchingInfo();
-                Info.PropertyChanged += OnInfoPropertyChanged;
-                IsEditMode = parameters.ContainsKey("IsEdit") && parameters.GetValue<bool>("IsEdit");
-                Title = IsEditMode ? "修改模板" : "制作模板";
+                IsReduceRegion = parameters.ContainsKey("IsReduceRegion") && parameters.GetValue<bool>("IsReduceRegion");
+                if (!IsReduceRegion)
+                {
+                    Info = parameters.GetValue<TemplateMatchingInfo>("TemplateMatchingInfo") ?? new TemplateMatchingInfo();
+                    Info.PropertyChanged += OnInfoPropertyChanged;
+                    RaisePropertyChanged(nameof(IsShapeTemplate));
+                    RaisePropertyChanged(nameof(IsNccTemplate));
+                }
+                IsEditMode = !IsReduceRegion && parameters.ContainsKey("IsEdit") && parameters.GetValue<bool>("IsEdit");
+                Title = IsReduceRegion ? "涂抹屏蔽区域" : (IsEditMode ? "修改模板" : "制作模板");
                 var img = parameters.GetValue<HObject>("Image");
                 if (img != null && img.IsInitialized())
+                {
+                    imageBk.Dispose();
                     HOperatorSet.CopyImage(img, out imageBk);
+                    imageDomain.Dispose();
+                    HOperatorSet.GetDomain(imageBk, out imageDomain);
+                }
 
-                initializing = true;
-                await WaitWindowReady();
+                ResetPaintRegion();
+                if (IsReduceRegion)
+                {
+                    var existing = parameters.GetValue<HObject>("ReduceRegion");
+                    if (existing != null && existing.IsInitialized())
+                    {
+                        finalRegion.Dispose();
+                        HOperatorSet.CopyObj(existing, out finalRegion, 1, -1);
+                        ClipPaintRegion();
+                    }
+                }
+
+                await WaitWindowReady(version);
+                if (isClosed || version != dialogVersion)
+                    return;
+                if (!windowReady)
+                    throw new InvalidOperationException("图像窗口未初始化，请关闭后重新打开。");
                 HookWindowEvents();
+                ApplyChannelPreview();
                 if (IsEditMode)
                     LoadExistingRegion();
-                else
-                    ResetPaintRegion();
-                ApplyChannelPreview();
                 initializing = false;
+                RaisePropertyChanged(nameof(CanEdit));
+                NotifyContourEditor();
                 QueueRedraw();
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                if (!isClosed && version == dialogVersion)
+                    MessageBox.Show(ex.Message);
+            }
+            finally
+            {
+                if (!isClosed && version == dialogVersion)
+                {
+                    initializing = false;
+                    RaisePropertyChanged(nameof(CanEdit));
+                }
             }
         }
 
         public override void OnDialogClosed()
         {
+            isClosed = true;
+            dialogVersion++;
             EndDraw();
             UnhookWindowEvents();
             try
@@ -182,15 +276,25 @@ namespace MyVision.RegionConfigViewModel
             previewImage = new HObject();
             imageBk.Dispose();
             imageBk = new HObject();
-            if (Info != null)
+            imageDomain.Dispose();
+            imageDomain = new HObject();
+            DisposeContourEditor();
+            HalconWindowInfo.MyImage?.Dispose();
+            HalconWindowInfo.MyImage = new HObject();
+            HalconWindowInfo.MyImageWidth?.Dispose();
+            HalconWindowInfo.MyImageWidth = new HTuple();
+            HalconWindowInfo.MyImageHeight?.Dispose();
+            HalconWindowInfo.MyImageHeight = new HTuple();
+            if (!IsReduceRegion && Info != null)
                 Info.PropertyChanged -= OnInfoPropertyChanged;
             windowReady = false;
             initializing = false;
+            RaisePropertyChanged(nameof(CanEdit));
         }
 
-        async Task WaitWindowReady()
+        async Task WaitWindowReady(int version)
         {
-            for (int i = 0; i < 100 && !windowReady; i++)
+            for (int i = 0; i < 100 && !windowReady && !isClosed && version == dialogVersion; i++)
             {
                 var hSmart = HalconWindowInfo.WindowControlWPF;
                 if (hSmart?.HalconWindow != null)
@@ -199,7 +303,7 @@ namespace MyVision.RegionConfigViewModel
                     hSmart.ContextMenu = null;
                     try
                     {
-                        hSmart.HalconWindow.SetWindowParam("graphics_stack_max_element_num", 1000);
+                        hSmart.HalconWindow.SetWindowParam("graphics_stack_max_element_num", 2000);
                     }
                     catch
                     {
@@ -210,6 +314,8 @@ namespace MyVision.RegionConfigViewModel
                         await dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
                         await dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
                     }
+                    if (isClosed || version != dialogVersion)
+                        return;
                     windowReady = true;
                     break;
                 }
@@ -224,6 +330,8 @@ namespace MyVision.RegionConfigViewModel
                 return;
             hSmart.HMouseMove += OnHMouseMove;
             hSmart.HMouseDown += OnHMouseDown;
+            hSmart.HMouseUp += OnHMouseUp;
+            hSmart.MouseLeave += OnContourMouseLeave;
             hSmart.PreviewMouseRightButtonDown += OnPreviewMouseRightButtonDown;
             hSmart.MouseRightButtonUp += OnMouseRightButtonUp;
             eventsHooked = true;
@@ -236,6 +344,8 @@ namespace MyVision.RegionConfigViewModel
                 return;
             hSmart.HMouseMove -= OnHMouseMove;
             hSmart.HMouseDown -= OnHMouseDown;
+            hSmart.HMouseUp -= OnHMouseUp;
+            hSmart.MouseLeave -= OnContourMouseLeave;
             hSmart.PreviewMouseRightButtonDown -= OnPreviewMouseRightButtonDown;
             hSmart.MouseRightButtonUp -= OnMouseRightButtonUp;
             eventsHooked = false;
@@ -243,28 +353,42 @@ namespace MyVision.RegionConfigViewModel
 
         void OnInfoPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
-            if (initializing || DrawModel)
+            if (isClosed || IsReduceRegion || initializing || DrawModel)
                 return;
             if (e.PropertyName == nameof(TemplateMatchingInfo.MatchChannel))
                 ApplyChannelPreview();
+            else if (e.PropertyName == nameof(TemplateMatchingInfo.ModelClass))
+            {
+                RaisePropertyChanged(nameof(IsShapeTemplate));
+                RaisePropertyChanged(nameof(IsNccTemplate));
+                RaisePropertyChanged(nameof(CanUseContourEditor));
+            }
         }
 
         void QueueRedraw()
         {
+            if (isClosed)
+                return;
+            int version = dialogVersion;
             var dispatcher = HalconWindowInfo.WindowControlWPF?.Dispatcher ?? Application.Current?.Dispatcher;
             if (dispatcher == null)
             {
                 Redraw(false);
                 return;
             }
-            dispatcher.BeginInvoke(() => Redraw(false), DispatcherPriority.Loaded);
-            dispatcher.BeginInvoke(() => Redraw(false), DispatcherPriority.ContextIdle);
+            Action redraw = () =>
+            {
+                if (!isClosed && version == dialogVersion)
+                    Redraw(false);
+            };
+            dispatcher.BeginInvoke(redraw, DispatcherPriority.Loaded);
+            dispatcher.BeginInvoke(redraw, DispatcherPriority.ContextIdle);
         }
 
         void ApplyChannelPreview()
         {
             var window = HalconWindowInfo.WindowControlWPF?.HalconWindow;
-            if (window == null || !imageBk.IsInitialized())
+            if (isClosed || window == null || !imageBk.IsInitialized())
                 return;
             try
             {
@@ -274,12 +398,18 @@ namespace MyVision.RegionConfigViewModel
             {
             }
 
-            var extracted = TemplateMatchingInfo.ExtractMatchImage(imageBk, Info.MatchChannel);
+            HObject extracted;
+            if (IsReduceRegion)
+                HOperatorSet.CopyImage(imageBk, out extracted);
+            else
+                extracted = TemplateMatchingInfo.ExtractMatchImage(imageBk, Info.MatchChannel);
             previewImage.Dispose();
             previewImage = extracted;
             if (HalconWindowInfo.MyImage != null && HalconWindowInfo.MyImage.IsInitialized())
                 HalconWindowInfo.MyImage.Dispose();
             HOperatorSet.CopyImage(previewImage, out HalconWindowInfo.MyImage);
+            HalconWindowInfo.MyImageWidth?.Dispose();
+            HalconWindowInfo.MyImageHeight?.Dispose();
             HOperatorSet.GetImageSize(previewImage, out HalconWindowInfo.MyImageWidth, out HalconWindowInfo.MyImageHeight);
             HOperatorSet.AttachBackgroundToWindow(previewImage, window);
             HalconWindowInfo.WindowControlWPF.SetFullImagePart();
@@ -293,19 +423,34 @@ namespace MyVision.RegionConfigViewModel
             finalRegion = new HObject();
         }
 
+        void ClipPaintRegion()
+        {
+            if (!IsReduceRegion || !IsRegionValid(finalRegion) || !imageDomain.IsInitialized())
+                return;
+            HOperatorSet.Union1(finalRegion, out HObject combined);
+            try
+            {
+                HOperatorSet.Intersection(combined, imageDomain, out HObject clipped);
+                finalRegion.Dispose();
+                finalRegion = clipped;
+            }
+            finally
+            {
+                combined.Dispose();
+            }
+        }
+
         void LoadExistingRegion()
         {
-            if (Info.TemplateRegion != null && Info.TemplateRegion.IsInitialized())
+            Info.EnsureRegionLoaded(forceReload: true);
+            if (IsRegionValid(Info.TemplateRegion))
             {
-                HOperatorSet.AreaCenter(Info.TemplateRegion, out HTuple area, out _, out _);
-                if (area.Length > 0 && area.D > 0)
-                {
-                    finalRegion.Dispose();
-                    HOperatorSet.CopyObj(Info.TemplateRegion, out finalRegion, 1, -1);
-                    Redraw(false);
-                    QueueRedraw();
-                }
+                finalRegion.Dispose();
+                HOperatorSet.CopyObj(Info.TemplateRegion, out finalRegion, 1, -1);
+                Redraw(false);
+                QueueRedraw();
             }
+            LoadExistingContours();
         }
 
         void BuildBrush()
@@ -320,6 +465,8 @@ namespace MyVision.RegionConfigViewModel
 
         void StartDrawAndWipe(string actionType)
         {
+            if (!CanEdit || IsContourEditing)
+                return;
             try
             {
                 if (!imageBk.IsInitialized())
@@ -353,6 +500,8 @@ namespace MyVision.RegionConfigViewModel
 
         void ThresholdRegion()
         {
+            if (!CanEdit || IsContourEditing)
+                return;
             HObject src = null;
             HObject region = null;
             bool ownSrc = false;
@@ -364,7 +513,19 @@ namespace MyVision.RegionConfigViewModel
                     return;
                 }
 
-                if (previewImage != null && previewImage.IsInitialized())
+                if (IsReduceRegion)
+                {
+                    HOperatorSet.CountChannels(imageBk, out HTuple channels);
+                    using (channels)
+                    {
+                        if (channels.I == 3)
+                            HOperatorSet.Rgb1ToGray(imageBk, out src);
+                        else
+                            HOperatorSet.AccessChannel(imageBk, out src, 1);
+                    }
+                    ownSrc = true;
+                }
+                else if (previewImage != null && previewImage.IsInitialized())
                 {
                     src = previewImage;
                 }
@@ -386,6 +547,7 @@ namespace MyVision.RegionConfigViewModel
 
                 finalRegion.Dispose();
                 HOperatorSet.CopyObj(region, out finalRegion, 1, -1);
+                ClipPaintRegion();
                 Redraw(false);
             }
             catch (Exception ex)
@@ -402,6 +564,8 @@ namespace MyVision.RegionConfigViewModel
 
         void OpeningRegion()
         {
+            if (!CanEdit || IsContourEditing)
+                return;
             try
             {
                 if (!IsRegionValid(finalRegion))
@@ -413,11 +577,36 @@ namespace MyVision.RegionConfigViewModel
                 HOperatorSet.OpeningCircle(finalRegion, out HObject opened, radius);
                 finalRegion.Dispose();
                 finalRegion = opened;
+                ClipPaintRegion();
+                Redraw(false);
                 if (!IsRegionValid(finalRegion))
                 {
                     MessageBox.Show("开运算后区域为空，请减小画笔大小后再试");
                     return;
                 }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message);
+            }
+        }
+
+        void ClosingRegion()
+        {
+            if (!CanEdit || IsContourEditing)
+                return;
+            try
+            {
+                if (!IsRegionValid(finalRegion))
+                {
+                    MessageBox.Show("请先画出区域");
+                    return;
+                }
+                double radius = Math.Max(0.5, BrushSize);
+                HOperatorSet.ClosingCircle(finalRegion, out HObject closed, radius);
+                finalRegion.Dispose();
+                finalRegion = closed;
+                ClipPaintRegion();
                 Redraw(false);
             }
             catch (Exception ex)
@@ -428,6 +617,8 @@ namespace MyVision.RegionConfigViewModel
 
         void FillRegion()
         {
+            if (!CanEdit || IsContourEditing)
+                return;
             try
             {
                 if (!IsRegionValid(finalRegion))
@@ -438,6 +629,7 @@ namespace MyVision.RegionConfigViewModel
                 HOperatorSet.FillUp(finalRegion, out HObject filled);
                 finalRegion.Dispose();
                 finalRegion = filled;
+                ClipPaintRegion();
                 Redraw(false);
             }
             catch (Exception ex)
@@ -450,6 +642,7 @@ namespace MyVision.RegionConfigViewModel
         {
             if (!DrawModel)
                 return;
+            FinishContourInteraction();
             DrawModel = false;
             Redraw(false);
         }
@@ -457,6 +650,9 @@ namespace MyVision.RegionConfigViewModel
         void OnHMouseMove(object sender, HSmartWindowControlWPF.HMouseEventArgsWPF e)
         {
             if (!DrawModel)
+                return;
+
+            if (RunContourMouseAction(() => HandleContourMouseMove(e)))
                 return;
 
             bool painting = Mouse.LeftButton == MouseButtonState.Pressed || IsLeftButton(e);
@@ -470,6 +666,8 @@ namespace MyVision.RegionConfigViewModel
             if (!DrawModel)
                 return;
             if (!IsLeftButton(e) && Mouse.LeftButton != MouseButtonState.Pressed)
+                return;
+            if (RunContourMouseAction(() => HandleContourMouseDown(e)))
                 return;
             ApplyBrush(e.Row, e.Column);
             Redraw(true, e.Row, e.Column);
@@ -495,9 +693,7 @@ namespace MyVision.RegionConfigViewModel
                 return;
             if (!IsRegionValid(brushRegion))
                 BuildBrush();
-            HOperatorSet.AreaCenter(brushRegion, out _, out HTuple rowBrush, out HTuple colBrush);
-            HOperatorSet.VectorAngleToRigid(rowBrush, colBrush, 0, row, col, 0, out HTuple hom);
-            HOperatorSet.AffineTransRegion(brushRegion, out HObject brushAffine, hom, "nearest_neighbor");
+            HObject brushAffine = CreatePositionedBrush(row, col);
             try
             {
                 if (paintAction == "draw")
@@ -520,6 +716,7 @@ namespace MyVision.RegionConfigViewModel
                     finalRegion.Dispose();
                     finalRegion = remain;
                 }
+                ClipPaintRegion();
             }
             finally
             {
@@ -529,17 +726,20 @@ namespace MyVision.RegionConfigViewModel
 
         void Redraw(bool showBrush, double? row = null, double? col = null)
         {
+            if (isClosed)
+                return;
             var window = HalconWindowInfo.WindowControlWPF?.HalconWindow;
             if (window == null)
                 return;
 
             window.ClearWindow();
             window.SetDraw("fill");
-            if (IsRegionValid(finalRegion))
+            if (!IsContourEditing && IsRegionValid(finalRegion))
             {
-                window.SetColor("red");
+                window.SetColor(IsReduceRegion ? "blue" : "red");
                 window.DispObj(finalRegion);
             }
+            DrawContourEditor(window);
 
             if (!showBrush || !DrawModel)
                 return;
@@ -549,21 +749,53 @@ namespace MyVision.RegionConfigViewModel
             if (!IsPointInside(r, c) || !IsRegionValid(brushRegion))
                 return;
 
-            HOperatorSet.AreaCenter(brushRegion, out _, out HTuple rowBrush, out HTuple colBrush);
-            HOperatorSet.VectorAngleToRigid(rowBrush, colBrush, 0, r, c, 0, out HTuple hom);
-            HOperatorSet.AffineTransRegion(brushRegion, out HObject brushAffine, hom, "nearest_neighbor");
-            window.SetColor(paintAction == "draw" ? "red" : "blue");
-            window.DispObj(brushAffine);
-            brushAffine.Dispose();
+            using (HObject brushAffine = CreatePositionedBrush(r, c))
+            {
+                if (IsContourEditing) window.SetDraw("margin");
+                window.SetColor(IsReduceRegion ? (paintAction == "draw" ? "blue" : "yellow")
+                    : (paintAction == "draw" ? "red" : "blue"));
+                window.DispObj(brushAffine);
+                window.SetDraw("fill");
+            }
+        }
+
+        HObject CreatePositionedBrush(double row, double col)
+        {
+            HOperatorSet.AreaCenter(brushRegion, out HTuple area, out HTuple rowBrush, out HTuple colBrush);
+            using (area)
+            using (rowBrush)
+            using (colBrush)
+            {
+                HOperatorSet.VectorAngleToRigid(rowBrush, colBrush, 0, row, col, 0, out HTuple hom);
+                using (hom)
+                {
+                    HOperatorSet.AffineTransRegion(brushRegion, out HObject positioned, hom, "nearest_neighbor");
+                    return positioned;
+                }
+            }
         }
 
         void Confirm()
         {
+            if (!CanEdit)
+                return;
             try
             {
-                if (!IsRegionValid(finalRegion))
+                if (IsReduceRegion)
                 {
-                    MessageBox.Show("请先画出合适区域");
+                    if (!imageBk.IsInitialized())
+                    {
+                        MessageBox.Show("未加载图片");
+                        return;
+                    }
+                    ClipPaintRegion();
+                    RoiInfo roi = IsRegionValid(finalRegion) ? RoiInfo.FromPaintedRegion(finalRegion) : null;
+                    Save(new DialogParameters { { "ReduceRoi", roi } });
+                    return;
+                }
+                if (IsContourEditing ? contourPaths.Count == 0 : !IsRegionValid(finalRegion))
+                {
+                    MessageBox.Show(IsContourEditing ? "轮廓为空，请重新执行「区域转轮廓」" : "请先画出合适区域");
                     return;
                 }
                 if (string.IsNullOrWhiteSpace(Info.ModelName))
@@ -572,7 +804,8 @@ namespace MyVision.RegionConfigViewModel
                     return;
                 }
 
-                if (!Info.CreateModel(imageBk, finalRegion, out string error, useXld: true))
+                if (!Info.CreateModel(imageBk, finalRegion, out string error, useXld: true,
+                    modelContours: IsContourEditing ? editedContours : null))
                 {
                     MessageBox.Show(string.IsNullOrWhiteSpace(error) ? "创建模板失败" : error);
                     return;
@@ -597,20 +830,27 @@ namespace MyVision.RegionConfigViewModel
 
         bool IsPointInside(double row, double col)
         {
-            if (!imageBk.IsInitialized())
+            if (isClosed || !imageDomain.IsInitialized())
                 return false;
-            HOperatorSet.GetDomain(imageBk, out HObject domain);
-            HOperatorSet.TestRegionPoint(domain, row, col, out HTuple isInside);
-            domain.Dispose();
-            return isInside.I != 0;
+            HOperatorSet.TestRegionPoint(imageDomain, row, col, out HTuple isInside);
+            using (isInside)
+                return isInside.Length > 0 && isInside.I != 0;
         }
 
         static bool IsRegionValid(HObject region)
         {
             if (region == null || !region.IsInitialized())
                 return false;
-            HOperatorSet.AreaCenter(region, out HTuple area, out _, out _);
-            return area.Length > 0 && area.D > 0;
+            HOperatorSet.AreaCenter(region, out HTuple area, out HTuple row, out HTuple col);
+            using (area)
+            using (row)
+            using (col)
+            {
+                if (area.Length == 0)
+                    return false;
+                using (HTuple total = area.TupleSum())
+                    return total.D > 0;
+            }
         }
 
         static bool IsLeftButton(HSmartWindowControlWPF.HMouseEventArgsWPF e)

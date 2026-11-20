@@ -12,6 +12,21 @@
     <StackPanel Margin="10">
         <TextBlock Text="{Binding CurrentImageText}" Margin="10,0,10,10"
                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+        <StackPanel Orientation="Horizontal">
+            <hc:TextBox hc:TitleElement.Title="推理文件夹："
+                        hc:TitleElement.TitlePlacement="Left"
+                        hc:TitleElement.TitleWidth="80"
+                        Text="{Binding InferenceFolderPath}" Width="300" Margin="10"
+                        IsReadOnly="True"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <Button Command="{Binding ChangeInferenceFolderCmd}" Height="25" Width="25" Margin="5"
+                    Style="{StaticResource MaterialDesignIconButton}"
+                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                    ToolTip="修改推理文件夹">
+                <mat:PackIcon Width="20" Height="20" Kind="FolderEditOutline" />
+            </Button>
+        </StackPanel>
         <hc:TextBox hc:TitleElement.Title="图片id："
                     hc:TitleElement.TitlePlacement="Left"
                     hc:TitleElement.TitleWidth="80"

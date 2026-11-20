@@ -8,11 +8,16 @@ namespace MyVision.Models.Observers
     public class ImageInfo
     {
         public string key { get; set; }
+        /// <summary>TCP 报文里的 code，按二维码保存时用作文件夹名。</summary>
+        public string Code { get; set; }
         public int Style { get; set; }
         public string AiModel { get; set; }
         public List<PosePointDto> PosePoints { get; set; }
         public HObject Image { get; set; }
         public ImageSource imageSource { get; set; }
+        /// <summary>本次 BN 触发的区域结果和完成信号协调器，仅在运行期间使用。</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public BnModbusCycle BnCycle { get; set; }
         public Dictionary<ImageSource, object> parameters { get; set; } = new Dictionary<ImageSource, object>();
     }
 
@@ -27,7 +32,8 @@ namespace MyVision.Models.Observers
         TX1,//测量软件发送图片
         TX2,//测量软件发送接收分开
         Camera,//相机采图
-        Local//本地加载图片
+        Local,//本地加载图片
+        Modbus//Modbus 触发
     }
 
     public class ImageObservable : IImageObservable

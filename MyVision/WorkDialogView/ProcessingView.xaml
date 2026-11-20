@@ -33,57 +33,268 @@
                 </Style>            
             </hc:TabControl.ItemContainerStyle>
             <hc:TabItem Header="输入">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"></RowDefinition>
-                        <RowDefinition Height="*"></RowDefinition>
-                    </Grid.RowDefinitions>
-                    <GroupBox Header="触发方式" Style="{x:Null}" 
-                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
-                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
-                        <hc:TabControl Style="{StaticResource TabControlInLine}" TabStripPlacement="Left" SelectedIndex="0"
-                                       Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
-                                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
-                            <hc:TabControl.ItemContainerStyle>
-                                <Style TargetType="TabItem">
-                                    <Setter Property="Height" Value="30"></Setter>
-                                    <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                                    <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="TabItem">
-                                                <Border Background="Transparent" BorderBrush="White">
-                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" ContentSource="Header"/>
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                    <Style.Triggers>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter Property="Foreground" Value="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </hc:TabControl.ItemContainerStyle>
-                            <hc:TabItem Header="TCP触发">
-                                <StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="触发方式" FontSize="15" FontWeight="SemiBold" Margin="2,0,0,10"
+                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
 
+                        <Border CornerRadius="8" Padding="14,12" Margin="0,0,0,10"
+                                Background="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"
+                                BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="40" Height="40" CornerRadius="8" Margin="0,0,12,0"
+                                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}">
+                                    <mat:PackIcon Kind="Lan" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Foreground="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="TCP 触发" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <TextBlock Text="无需相机，读取本地图片"
+                                               FontSize="12" Opacity="0.75" Margin="0,0,0,8"
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
                                 </StackPanel>
-                            </hc:TabItem>
-                            <hc:TabItem Header="Modbus触发">
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="启用" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <ToggleButton Style="{StaticResource MaterialDesignSwitchToggleButton}"
+                                                  IsChecked="{Binding LocalizationCellInfo.ProcessInfo.IsTcpTrigger, Mode=TwoWay, FallbackValue=True}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
-                            </hc:TabItem>
-                            <hc:TabItem Header="IO触发">
+                        <Border CornerRadius="8" Padding="14,12" Margin="0,0,0,10"
+                                Background="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"
+                                BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" BorderThickness="1">
+                            <StackPanel>
+                                <DockPanel>
+                                    <ToggleButton DockPanel.Dock="Right" Style="{StaticResource MaterialDesignSwitchToggleButton}"
+                                                  IsChecked="{Binding LocalizationCellInfo.ProcessInfo.IsFreeTcpTrigger}"/>
+                                    <TextBlock Text="TCP 自由协议触发" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                </DockPanel>
+                                <TextBlock Text="C,X,Y 用于九点标定。默认 R1 返回角度偏差，R2 返回机械坐标。启用相对补偿后，R1 返回回正角度，R2 返回移动量。报文以 CRLF 结束。"
+                                           TextWrapping="Wrap" Margin="0,8" Opacity="0.75"
+                                           Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <StackPanel IsEnabled="{Binding LocalizationCellInfo.ProcessInfo.IsFreeTcpTrigger}">
+                                    <hc:ComboBox hc:TitleElement.Title="定位区域：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="90"
+                                                 ItemsSource="{Binding FreeTcpRegions}" DisplayMemberPath="Name" SelectedValuePath="RegionKey"
+                                                 SelectedValue="{Binding LocalizationCellInfo.ProcessInfo.FreeTcpRegionKey}"
+                                                 Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                 Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <hc:TextBox hc:TitleElement.Title="监听 IP：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="80" Width="250" Margin="0,0,8,0"
+                                                    Text="{Binding sysInfo.FreeTcpListenIp, Source={x:Static md:GlobalData.Instance}}"
+                                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        <hc:TextBox hc:TitleElement.Title="端口：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="50" Width="130"
+                                                    Text="{Binding sysInfo.FreeTcpPort, Source={x:Static md:GlobalData.Instance}}"
+                                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="相机在模板匹配定位的自动多点标定弹窗中选择。无窗口编号的协议只允许一个流程启用；开始运行时监听。"
+                                               TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
 
-                            </hc:TabItem>
-                        </hc:TabControl>
-                    </GroupBox>
-                    <GroupBox Header="相机设置" Style="{x:Null}" Grid.Row="1"
-                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
-                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
-                        
-                    </GroupBox>
-                </Grid>
+                        <Border CornerRadius="8" Padding="14,12" Margin="0,0,0,10"
+                                Background="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"
+                                BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                BorderThickness="1">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="40" Height="40" CornerRadius="8" Margin="0,0,12,0"
+                                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}">
+                                        <mat:PackIcon Kind="ServerNetwork" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      Foreground="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="Modbus 触发" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="启用" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        <ToggleButton Style="{StaticResource MaterialDesignSwitchToggleButton}"
+                                                      IsChecked="{Binding LocalizationCellInfo.ProcessInfo.IsModbusTrigger}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <WrapPanel Margin="52,12,0,0" IsEnabled="{Binding LocalizationCellInfo.ProcessInfo.IsModbusTrigger}">
+                                    <hc:TextBox hc:TitleElement.Title="IP地址：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                                Width="220" Margin="0,0,10,8"
+                                                Text="{Binding LocalizationCellInfo.ProcessInfo.ModbusIp, UpdateSourceTrigger=PropertyChanged}"
+                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <hc:TextBox hc:TitleElement.Title="端口：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="50"
+                                                Width="140" Margin="0,0,10,8"
+                                                Text="{Binding LocalizationCellInfo.ProcessInfo.ModbusPort, UpdateSourceTrigger=PropertyChanged}"
+                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,10,8" VerticalAlignment="Center"
+                                                ToolTip="读到触发后不清除，由 PLC 归零；软件运行后写完成信号，待触发被 PLC 清零后再把完成信号清零。">
+                                        <TextBlock Text="颜色机定位" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        <ToggleButton Style="{StaticResource MaterialDesignSwitchToggleButton}"
+                                                      IsChecked="{Binding LocalizationCellInfo.ProcessInfo.IsColorMachineLocateMode}"/>
+                                    </StackPanel>
+
+                                </WrapPanel>
+                                <StackPanel Margin="52,4,0,0" IsEnabled="{Binding LocalizationCellInfo.ProcessInfo.IsModbusTrigger}">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding LocalizationCellInfo.ProcessInfo.IsBnLocateMode}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="当前使用 BN定位。BN模式参数请在 区域配置 → 个性化 中设置。"
+                                               TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding LocalizationCellInfo.ProcessInfo.IsBnLocateMode}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                <DockPanel Margin="52,4,0,0" IsEnabled="{Binding LocalizationCellInfo.ProcessInfo.IsModbusTrigger}">
+                                    <Button DockPanel.Dock="Right" Margin="8,0,0,8" Padding="12,0" Content="添加"
+                                            Command="{Binding AddModbusTriggerCmd}"
+                                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <TextBlock Text="地址 / 信号 / ID，读到对应值后采图并用该 ID 运行"
+                                               VerticalAlignment="Center" FontSize="12" Opacity="0.75" Margin="0,0,0,8"
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                </DockPanel>
+                                <ItemsControl Margin="52,0,0,0"
+                                              IsEnabled="{Binding LocalizationCellInfo.ProcessInfo.IsModbusTrigger}"
+                                              ItemsSource="{Binding LocalizationCellInfo.ProcessInfo.ModbusTriggers}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <hc:TextBox Grid.Column="0" Margin="0,0,8,0"
+                                                            hc:TitleElement.Title="地址：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="44"
+                                                            Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}"
+                                                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                                <hc:TextBox Grid.Column="1" Margin="0,0,8,0"
+                                                            hc:TitleElement.Title="信号：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="44"
+                                                            Text="{Binding Signal, UpdateSourceTrigger=PropertyChanged}"
+                                                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                                <hc:TextBox Grid.Column="2" Margin="0,0,8,0"
+                                                            hc:TitleElement.Title="ID：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="36"
+                                                            Text="{Binding Id, UpdateSourceTrigger=PropertyChanged}"
+                                                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                                <Button Grid.Column="3" Content="删除" Padding="10,0"
+                                                        Command="{Binding DataContext.RemoveModbusTriggerCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border CornerRadius="8" Padding="14,12"
+                                Background="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"
+                                BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="40" Height="40" CornerRadius="8" Margin="0,0,12,0"
+                                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}">
+                                    <mat:PackIcon Kind="ElectricSwitch" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  Foreground="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="IO 触发" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="启用" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <ToggleButton Style="{StaticResource MaterialDesignSwitchToggleButton}"
+                                                  IsChecked="{Binding LocalizationCellInfo.ProcessInfo.IsIoTrigger}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Text="绑定相机" FontSize="15" FontWeight="SemiBold" Margin="2,16,0,10"
+                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <Border CornerRadius="8" Padding="14,12"
+                                Background="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"
+                                BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                BorderThickness="1">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <hc:ComboBox hc:TitleElement.Title="序列号：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                                 IsEditable="True"
+                                                 ItemsSource="{Binding CameraSnOptions}"
+                                                 SelectedValue="{Binding LocalizationCellInfo.CameraInfo.SerialNumber, UpdateSourceTrigger=PropertyChanged}"
+                                                 Text="{Binding LocalizationCellInfo.CameraInfo.SerialNumber, UpdateSourceTrigger=PropertyChanged}"
+                                                 Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                                 Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                        <hc:ComboBox.ItemContainerStyle>
+                                            <Style TargetType="ComboBoxItem">
+                                                <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                                <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                                <Setter Property="Height" Value="30"/>
+                                            </Style>
+                                        </hc:ComboBox.ItemContainerStyle>
+                                    </hc:ComboBox>
+                                    <Button Grid.Column="1" Margin="8,0,0,0" Padding="12,0" Content="查询"
+                                            Command="{Binding SearchCameraCmd}"
+                                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                </Grid>
+                                <hc:TextBox hc:TitleElement.Title="超时ms：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                            Margin="0,8,0,0"
+                                            Text="{Binding LocalizationCellInfo.CameraInfo.Timeout, UpdateSourceTrigger=PropertyChanged}"
+                                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
             </hc:TabItem>
             <hc:TabItem Header="检测">
                 <StackPanel>
@@ -131,6 +342,15 @@
                                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
                                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
                                             Width="220" Margin="5" Text="{Binding LocalizationCellInfo.ProcessInfo.ColOffset}"></hc:TextBox>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <hc:TextBox hc:TitleElement.Title="允许偏差：" hc:TitleElement.TitlePlacement="Left" VerticalAlignment="Center"
+                                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                            Width="220" Margin="5" Text="{Binding LocalizationCellInfo.ProcessInfo.PositionSizeTolerance}"/>
+                                <CheckBox Content="尺寸超差判NG" IsChecked="{Binding LocalizationCellInfo.ProcessInfo.IsCheckPositionSize}" Margin="5"
+                                          Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                          Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
                             </StackPanel>
                         </StackPanel>
                     </GroupBox>
@@ -186,7 +406,11 @@
                                           Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
                                           Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal">
+                            <CheckBox Content="按二维码保存" IsChecked="{Binding LocalizationCellInfo.ProcessInfo.IsSaveByQrCode}" Margin="5"
+                                      ToolTip="勾选后原图和结果图都存到 保存地址/当天日期/二维码/图片id_二维码。同一二维码再次测到同一图片id时，新文件夹为 二维码_1、二维码_2"
+                                      Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                      Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <WrapPanel>
                                 <hc:TextBox hc:TitleElement.Title="NG区域保存地址：" hc:TitleElement.TitlePlacement="Left" VerticalAlignment="Center"
                                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
                                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
@@ -197,10 +421,15 @@
                                     <mat:PackIcon Kind="Folder"  Width="20" Height="20"/>
                                 </Button>
                                 <CheckBox Content="NG区域" IsChecked="{Binding LocalizationCellInfo.ProcessInfo.IsSaveNgImagePart}" Margin="5"
-                                          ToolTip="勾选后保存本次测试中结果为NG的工作区域裁剪图"
+                                          ToolTip="勾选后保存本次检测结果为NG的工作区域裁剪图；只勾选此项时保留原始图像内容，不填充屏蔽区域"
                                           Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
                                           Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
-                            </StackPanel>
+                                <CheckBox Content="屏蔽区域灰色填充" IsChecked="{Binding LocalizationCellInfo.ProcessInfo.IsFillNgImagePartMaskGray}" Margin="5"
+                                          IsEnabled="{Binding LocalizationCellInfo.ProcessInfo.IsSaveNgImagePart}"
+                                          ToolTip="同时勾选NG区域和此项时，保存的NG小图中的屏蔽区域将填充为灰色"
+                                          Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                          Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            </WrapPanel>
                         </StackPanel>
                     </GroupBox>
                     <GroupBox Header="图像标定" Style="{x:Null}" Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
@@ -213,7 +442,7 @@
                 </StackPanel>
             </hc:TabItem>
             <hc:TabItem Header="输出">
-                
+
             </hc:TabItem>
         </hc:TabControl>
     </Grid>

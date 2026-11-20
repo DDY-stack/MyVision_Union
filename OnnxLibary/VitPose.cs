@@ -1,4 +1,4 @@
-using Microsoft.ML.OnnxRuntime;
+﻿using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using OpenCvSharp;
 using System;
@@ -13,7 +13,7 @@ namespace OnnxLibary
     /// MMPose ViTPose UDP 热力图：在小热力图上 argmax+DARK，再把坐标还原到输入图。
     /// 不输出热力图，只返回关键点。放在 OnnxLibary 命名空间，避免和 Pose 类冲突。
     /// </summary>
-    public class VitPose : IOnnxBase
+    public class VitPose : IOnnxBase, IDisposable
     {
         static readonly float[] ImageNetMean255 = { 123.675f, 116.28f, 103.53f };
         static readonly float[] ImageNetStd255 = { 58.395f, 57.12f, 57.375f };
@@ -118,6 +118,12 @@ namespace OnnxLibary
                 }
             }
             return new DenseTensor<float>(tensor, new[] { 1, 3, outH, outW });
+        }
+
+        public void Dispose()
+        {
+            inferenceSession?.Dispose();
+            inferenceSession = null;
         }
 
         public List<OnnxResult> Predict(DenseTensor<float> ImageTensor, int Processor, int IntraOpNumThreads)

@@ -35,12 +35,25 @@ namespace MyVision.WorkDialogViewModel
         public DelegateCommand<RegionInfo> DrawRegionCmd { get; set; }
         public DelegateCommand<RegionInfo> SaveRegionCmd { get; set; }
         public DelegateCommand<RegionInfo> CopyRegionCmd { get; set; }
+        public DelegateCommand<RegionInfo> CopyRegionParametersCmd { get; }
+        public DelegateCommand<RegionInfo> PasteRegionParametersCmd { get; }
+        public DelegateCommand ClearCopiedParametersCmd { get; }
+        private string copiedParameters;
+        private string copiedSourceKey;
+        private RegionInfo selectedRegion;
+        public RegionInfo SelectedRegion
+        {
+            get => selectedRegion;
+            set => SetProperty(ref selectedRegion, value);
+        }
+        private string copyStatus = "点击“复制新增”创建副本，或复制参数后在目标行粘贴。";
+        public string CopyStatus
+        {
+            get => copyStatus;
+            private set => SetProperty(ref copyStatus, value);
+        }
         public DelegateCommand<RegionInfo> DelateRegionCmd { get; set; }
         public DelegateCommand AddFullImageRegionCmd { get; set; }
-        public DelegateCommand AddGlobalModelCmd { get; set; }
-        public DelegateCommand SaveGlobalModelRegionsCmd { get; set; }
-        public DelegateCommand DelateGlobalModelCmd { get; set; }
-        public DelegateCommand<DeepLearningInfo> OpenDeepLearningModeViewCmd { get; set; }
 
         public RegionManagerViewModel(IDialogService dialogService)
         {
@@ -54,19 +67,12 @@ namespace MyVision.WorkDialogViewModel
                 {
                     DialogParameters dialogParameters = new DialogParameters();
                     dialogParameters.Add("RegionInfo", regioninfo);
-                    if (LocalizationCellInfo.HalconWindowInfo.MyImage.IsInitialized())
-                    {
-                        var region = regioninfo.UnionRegion(regioninfo.RegionRois.ToList());
-                        HOperatorSet.ReduceDomain(LocalizationCellInfo.HalconWindowInfo.MyImage, region, out HObject reducedImage);
-                        region.Dispose();
-                        HOperatorSet.CropDomain(reducedImage, out reducedImage);
-                        dialogParameters.Add("Image", reducedImage);
-                    }
-                    else
-                    {
-                        HOperatorSet.GenEmptyObj(out HObject obj);
-                        dialogParameters.Add("Image", obj);
-                    }
+                    using HObject sourceImage = LocalizationCellInfo.HalconWindowInfo.CopyCurrentImage();
+                    using HObject preview = regioninfo.GetConfigurationImage(sourceImage, out var previewSource);
+                    dialogParameters.Add("PreviewSource", previewSource);
+                    dialogParameters.Add("Image", preview);
+                    dialogParameters.Add("PreviewStatus", preview.IsInitialized() ? ""
+                        : "当前没有可用的区域预览，仍可修改参数。如需预览，请在区域管理中加载与工作区域匹配的图像。");
                     _dialogService.ShowDialog("RegionConfigView", dialogParameters, callback =>
                     {
                         //regioninfo.Init();
@@ -80,6 +86,16 @@ namespace MyVision.WorkDialogViewModel
             DrawRegionCmd = new DelegateCommand<RegionInfo>(DrawRegion);
             SaveRegionCmd=new DelegateCommand<RegionInfo>(SaveRegion);
             CopyRegionCmd=new DelegateCommand<RegionInfo>(CopyRegion);
+            CopyRegionParametersCmd = new DelegateCommand<RegionInfo>(CopyRegionParameters);
+            PasteRegionParametersCmd = new DelegateCommand<RegionInfo>(PasteRegionParameters,
+                target => copiedParameters != null && target != null && target.RegionKey != copiedSourceKey);
+            ClearCopiedParametersCmd = new DelegateCommand(() =>
+            {
+                copiedParameters = null;
+                copiedSourceKey = null;
+                CopyStatus = "复制参数已清空，可重新选择来源区域。";
+                PasteRegionParametersCmd.RaiseCanExecuteChanged();
+            });
             DelateRegionCmd = new DelegateCommand<RegionInfo>((regioninfo) =>
             {
                 try
@@ -87,6 +103,7 @@ namespace MyVision.WorkDialogViewModel
                     if (LocalizationCellInfo.HalconWindowInfo.Regions.Contains(regioninfo))
                     {
                         LocalizationCellInfo.HalconWindowInfo.Regions.Remove(regioninfo);
+                        regioninfo.ImageDiffInfo?.ClearCache();
                     }
                     for (int i = 0; i < LocalizationCellInfo.HalconWindowInfo.Regions.Count; i++)
                     {
@@ -121,61 +138,6 @@ namespace MyVision.WorkDialogViewModel
                     }
                 }
                 catch(Exception  ex)
-                {
-                    MessageBox.Show(ex.Message);
-                }
-            });
-            AddGlobalModelCmd = new DelegateCommand(() =>
-            {
-                try
-                {
-                    var NewGlobalModel = new DeepLearningInfo();
-                    NewGlobalModel.Timestamp= DateTime.Now.ToString("yyyyMMddHHmmssfff");
-                    DialogParameters dialogParameters = new DialogParameters();
-                    dialogParameters.Add("DeepLearningInfo", NewGlobalModel);
-                    _dialogService.ShowDialog("DeepLearningModeView", dialogParameters, callback =>
-                    {
-                        if (NewGlobalModel.yolo != null || NewGlobalModel.OnnxModel != null)
-                        {
-                            LocalizationCellInfo.GlobalModels.Add(NewGlobalModel);
-                        }
-                    });
-                }
-                catch(Exception ex)
-                {
-                    MessageBox.Show(ex.Message);
-                }
-            });
-            SaveGlobalModelRegionsCmd=new DelegateCommand(SaveGlobalModelRegions);
-            DelateGlobalModelCmd = new DelegateCommand(() =>
-            {
-                try
-                {
-                    var selected = LocalizationCellInfo.GlobalModels.FirstOrDefault(m => m.IsSelected);
-                    if (selected == null)
-                    {
-                        MessageBox.Show("请先选中要删除的全局模型");
-                        return;
-                    }
-                    LocalizationCellInfo.GlobalModels.Remove(selected);
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(ex.Message);
-                }
-            });
-            OpenDeepLearningModeViewCmd = new DelegateCommand<DeepLearningInfo>((info) =>
-            {
-                try
-                { 
-                    DialogParameters dialogParameters = new DialogParameters();
-                    dialogParameters.Add("DeepLearningInfo", info);
-                    _dialogService.ShowDialog("DeepLearningModeView", dialogParameters, callback =>
-                    {
-                        //regioninfo.Init();
-                    });
-                }
-                catch (Exception ex)
                 {
                     MessageBox.Show(ex.Message);
                 }
@@ -347,144 +309,55 @@ namespace MyVision.WorkDialogViewModel
         {
             try
             {
-                
+                SelectedRegion = RegionCopyService.Append(LocalizationCellInfo.HalconWindowInfo.Regions,
+                    regioninfo, LocalizationCellInfo.ProcessInfo);
+                CopyStatus = $"已新增“{SelectedRegion.Name}”并重新初始化。点击“修改”调整范围后保存。";
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show("复制工作区域失败：" + ex.Message);
             }
         }
-        public void SaveGlobalModelRegions()
+
+        public void CopyRegionParameters(RegionInfo source)
         {
             try
             {
-                if (LocalizationCellInfo.HalconWindowInfo.DrawingObjList.Count != 0)
-                {
-                    for (int i = 0; i < LocalizationCellInfo.HalconWindowInfo.DrawingObjList.Count; i++)
-                    {
-                        var type = LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("type");
-                        RegionInfo regionInfo = new RegionInfo();
-                        RoiInfo roiInfo = new RoiInfo() { };
-                        switch (type.S)
-                        {
-                            case "rectangle1":
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row1"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column1"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row2"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column2"));
-                                roiInfo.RoiType = HDrawingObjectType.RECTANGLE1;
-                                break;
-
-                            case "rectangle2":
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("phi"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("length1"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("length2"));
-                                roiInfo.RoiType = HDrawingObjectType.RECTANGLE2;
-                                break;
-
-                            case "circle":
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("radius"));
-                                roiInfo.RoiType = HDrawingObjectType.CIRCLE;
-                                break;
-
-                            case "ellipse":
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("phi"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("radius1"));
-                                roiInfo.RoiData.Add(LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("radius2"));
-                                roiInfo.RoiType = HDrawingObjectType.ELLIPSE;
-                                break;
-
-                            case "xld":
-                                var rows = LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row");
-                                var cols = LocalizationCellInfo.HalconWindowInfo.DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column");
-                                roiInfo.RoiData.AddRange(rows.DArr);
-                                roiInfo.RoiData.AddRange(cols.DArr);
-                                roiInfo.RoiType = HDrawingObjectType.XLD_CONTOUR;
-                                break;
-                        }
-                        regionInfo.RegionRois.Add(roiInfo);
-                        regionInfo.ModeIndex = 1;
-                        regionInfo.DeepLearningInfo= LocalizationCellInfo.GlobalModels.FirstOrDefault(m => m.IsSelected);
-                        LocalizationCellInfo.HalconWindowInfo.Regions.Add(regionInfo);
-                    }
-                    for (int i = 0; i < LocalizationCellInfo.HalconWindowInfo.Regions.Count; i++)
-                    {
-                        LocalizationCellInfo.HalconWindowInfo.Regions[i].Index = i + 1;
-                    }
-                    MessageBox.Show("工作区域保存成功");
-                    LocalizationCellInfo.HalconWindowInfo.ClearAllRoi();
-                }
+                copiedParameters = RegionCopyService.Capture(source);
+                copiedSourceKey = source.RegionKey;
+                SelectedRegion = source;
+                CopyStatus = $"已复制“{source.Name}”参数，请在目标行点击“粘贴参数”。目标名称和范围保留。";
+                PasteRegionParametersCmd.RaiseCanExecuteChanged();
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                MessageBox.Show("复制参数失败：" + ex.Message);
             }
         }
 
+        public void PasteRegionParameters(RegionInfo target)
+        {
+            if (!PasteRegionParametersCmd.CanExecute(target)) return;
+            try
+            {
+                SelectedRegion = RegionCopyService.Paste(LocalizationCellInfo.HalconWindowInfo.Regions,
+                    copiedParameters, target, LocalizationCellInfo.ProcessInfo);
+                CopyStatus = $"已更新“{SelectedRegion.Name}”并重新初始化，目标范围保留。可继续粘贴。";
+                PasteRegionParametersCmd.RaiseCanExecuteChanged();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("粘贴参数失败，原区域未替换：" + ex.Message);
+            }
+        }
         public void DrawRegion(RegionInfo regioninfo)
         {
             try
             {
-                for(int i=0;i<regioninfo.RegionRois.Count;i++)
-                {
-                    RoiInfo roiInfo = new RoiInfo();
-                    HDrawingObject drawingObj = new HDrawingObject();
-                    switch (regioninfo.RegionRois[i].RoiType)
-                    {
-                        case HDrawingObjectType.RECTANGLE1:
-                            drawingObj = HDrawingObject.CreateDrawingObject(
-                                HDrawingObject.HDrawingObjectType.RECTANGLE1,
-                                regioninfo.RegionRois[i].RoiData[0],
-                                regioninfo.RegionRois[i].RoiData[1],
-                                regioninfo.RegionRois[i].RoiData[2],
-                                regioninfo.RegionRois[i].RoiData[3]);
-                            roiInfo = new RoiInfo(false, drawingObj);
-                            break;
-                        case HDrawingObjectType.RECTANGLE2:
-                            drawingObj = HDrawingObject.CreateDrawingObject(
-                                HDrawingObject.HDrawingObjectType.RECTANGLE2,
-                                regioninfo.RegionRois[i].RoiData[0],
-                                regioninfo.RegionRois[i].RoiData[1],
-                                regioninfo.RegionRois[i].RoiData[2],
-                                regioninfo.RegionRois[i].RoiData[3],
-                                regioninfo.RegionRois[i].RoiData[4]);
-                            roiInfo = new RoiInfo(false, drawingObj);
-                            break;
-                        case HDrawingObjectType.CIRCLE:
-                            drawingObj = HDrawingObject.CreateDrawingObject(
-                                HDrawingObject.HDrawingObjectType.CIRCLE,
-                                regioninfo.RegionRois[i].RoiData[0],
-                                regioninfo.RegionRois[i].RoiData[1],
-                                regioninfo.RegionRois[i].RoiData[2]);
-                            roiInfo = new RoiInfo(false, drawingObj);
-                            break;
-                        case HDrawingObjectType.ELLIPSE:
-                            drawingObj = HDrawingObject.CreateDrawingObject(
-                                HDrawingObject.HDrawingObjectType.ELLIPSE,
-                                regioninfo.RegionRois[i].RoiData[0],
-                                regioninfo.RegionRois[i].RoiData[1],
-                                regioninfo.RegionRois[i].RoiData[2],
-                                regioninfo.RegionRois[i].RoiData[3],
-                                regioninfo.RegionRois[i].RoiData[4]);
-                            roiInfo = new RoiInfo(false, drawingObj);
-                            break;
-                        case HDrawingObjectType.XLD_CONTOUR:
-                            drawingObj = HDrawingObject.CreateDrawingObject(
-                                HDrawingObject.HDrawingObjectType.CIRCLE,
-                                regioninfo.RegionRois[i].RoiData.Take(regioninfo.RegionRois[i].RoiData.Count / 2).ToArray(),
-                                regioninfo.RegionRois[i].RoiData.Skip(regioninfo.RegionRois[i].RoiData.Count / 2).ToArray());
-                            roiInfo = new RoiInfo(false, drawingObj);
-                            break;
-                    }
-                    LocalizationCellInfo.HalconWindowInfo.DrawingObjList.Add(roiInfo);
-                    LocalizationCellInfo.HalconWindowInfo.WindowControlWPF.HalconWindow.AttachDrawingObjectToWindow(roiInfo.DrawingObject);
-                }
+                var window = LocalizationCellInfo.HalconWindowInfo;
+                window.ClearAllRoi();
+                for (int i = 0; i < regioninfo.RegionRois.Count; i++)
+                    window.AttachNonReduceRoi(regioninfo.RegionRois[i]);
             }
             catch (Exception ex)
             {
@@ -550,6 +423,7 @@ namespace MyVision.WorkDialogViewModel
                         }
                     }
                     LocalizationCellInfo.HalconWindowInfo.ClearAllRoi();
+                    regioninfo.Init(LocalizationCellInfo.ProcessInfo);
                     MessageBox.Show("工作区域保存成功");
                 }
                 else

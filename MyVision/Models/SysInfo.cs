@@ -111,9 +111,19 @@ namespace MyVision.Models
             set { SetProperty(ref controlForeground, value); }
         }
 
+        private string surfaceColor = "#B0B0B0";
+        /// <summary>
+        /// 略浅于背景的表面色（分组框等）
+        /// </summary>
+        public string SurfaceColor
+        {
+            get { return surfaceColor; }
+            set { SetProperty(ref surfaceColor, value); }
+        }
+
         private int themeIndex = 0;
         /// <summary>
-        /// 主题 0：灰白 1：深蓝 2：青
+        /// 主题 0：灰白 1：白色 2：深蓝 3：青
         /// </summary>
         public int ThemeIndex
         {
@@ -125,16 +135,6 @@ namespace MyVision.Models
             }
         }
 
-        private bool isCy = false;
-        /// <summary>
-        /// 是否启用长盈钢片模式
-        /// </summary>
-        public bool IsCy
-        {
-            get { return isCy; }
-            set { SetProperty(ref isCy, value); }
-        }
-
         private int resultWaitTimeoutSeconds = 120;
         /// <summary>
         /// style=70 等待推理结果的超时时间（秒）
@@ -143,6 +143,29 @@ namespace MyVision.Models
         {
             get { return resultWaitTimeoutSeconds; }
             set { SetProperty(ref resultWaitTimeoutSeconds, value); }
+        }
+
+        private string cameraType = "HikVision";
+        /// <summary>
+        /// 当前枚举用的相机品牌
+        /// </summary>
+        public string CameraType
+        {
+            get { return cameraType; }
+            set { SetProperty(ref cameraType, string.IsNullOrWhiteSpace(value) ? "HikVision" : value); }
+        }
+
+        private string freeTcpListenIp = "0.0.0.0";
+        public string FreeTcpListenIp
+        {
+            get => freeTcpListenIp;
+            set => SetProperty(ref freeTcpListenIp, value ?? "0.0.0.0");
+        }
+        private int freeTcpPort = 8053;
+        public int FreeTcpPort
+        {
+            get => freeTcpPort;
+            set => SetProperty(ref freeTcpPort, value);
         }
 
         private bool isTcpLongConnection = false;

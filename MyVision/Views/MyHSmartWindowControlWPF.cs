@@ -46,7 +46,7 @@ namespace MyVision.Views
                 return;
             }
 
-            HalconWindow.SetWindowParam("graphics_stack_max_element_num", 1000);
+            HalconWindow.SetWindowParam("graphics_stack_max_element_num", 2000);
             _graphicsStackParamApplied = true;
         }
 
@@ -61,6 +61,10 @@ namespace MyVision.Views
             else if (DataContext is RegionConfigViewModel.MakeTemplateViewModel makeVm)
             {
                 makeVm.HalconWindowInfo.WindowControlWPF = this;
+            }
+            else if (DataContext is ViewModels.AutoCalibrationViewModel calibrationVm)
+            {
+                calibrationVm.HalconWindowInfo.WindowControlWPF = this;
             }
             else if (DataContext is RegionConfigViewModel.RegionConfigViewModel viewmodel)
             {

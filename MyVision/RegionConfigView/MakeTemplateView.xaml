@@ -11,6 +11,12 @@
              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+        <Style x:Key="ContourButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Padding" Value="10,3"/>
+            <Setter Property="Foreground" Value="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"/>
+            <Setter Property="Background" Value="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+        </Style>
     </UserControl.Resources>
     <Grid Margin="10">
         <Grid.ColumnDefinitions>
@@ -19,11 +25,6 @@
         </Grid.ColumnDefinitions>
         <Grid>
             <mywindow:MyHSmartWindowControlWPF HMoveContent="False" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
-            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Padding="8,4"
-                    Background="#88000000"
-                    Visibility="{Binding DrawModel, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <TextBlock Text="按住左键涂抹，右键或点「结束涂抹」退出" Foreground="Yellow"/>
-            </Border>
             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Orientation="Horizontal" Margin="5">
                 <Label Content="行:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"/>
                 <TextBlock Text="{Binding HalconWindowInfo.ShowRow}" Foreground="LawnGreen" VerticalAlignment="Center"/>
@@ -38,16 +39,21 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <Button Content="结束涂抹" Command="{Binding EndDrawCmd}" Margin="0,0,0,8"
+            <Button Content="结束编辑" Command="{Binding EndDrawCmd}" Margin="0,0,0,8"
                     Visibility="{Binding DrawModel, Converter={StaticResource BooleanToVisibilityConverter}}"
                     Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
                     Background="OrangeRed"/>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           IsEnabled="{Binding CanEdit}">
                 <StackPanel>
+                    <TextBlock Text="蓝色区域为屏蔽区域，不参与检测。左键涂抹，擦区域可局部删除；清空屏蔽后保存可删除全部屏蔽。"
+                               TextWrapping="Wrap" Margin="0,0,0,12"
+                               Visibility="{Binding IsReduceRegion, Converter={StaticResource BooleanToVisibilityConverter}}"
+                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
                     <hc:ComboBox hc:TitleElement.Title="图像通道：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="80"
                                  Margin="0,0,0,6" ItemsSource="{Binding MatchChannels}"
                                  SelectedItem="{Binding Info.MatchChannel}"
+                                 Visibility="{Binding IsTemplateMode, Converter={StaticResource BooleanToVisibilityConverter}}"
                                  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
                                  Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
                         <ComboBox.ItemContainerStyle>
@@ -58,24 +64,28 @@
                             </Style>
                         </ComboBox.ItemContainerStyle>
                     </hc:ComboBox>
-                    <TextBlock Text="画笔设置" FontWeight="Bold" Margin="0,0,0,6"
-                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                        <RadioButton GroupName="BrushShape" Content="圆" IsChecked="{Binding IsCircleBrush}" Margin="0,0,16,0"
-                                     Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                                     Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        <RadioButton GroupName="BrushShape" Content="矩形" IsChecked="{Binding IsRectBrush}"
-                                     Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                                     Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    </StackPanel>
-                    <hc:TextBox hc:TitleElement.Title="画笔大小：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="80"
-                                Margin="0,0,0,10" Text="{Binding BrushSize}"
-                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <hc:TextBox hc:TitleElement.Title="画笔大小：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="80"
+                                    Text="{Binding BrushSize}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <RadioButton GroupName="BrushShape" Content="圆" IsChecked="{Binding IsCircleBrush}" Margin="0,0,12,0"
+                                      Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                      Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <RadioButton GroupName="BrushShape" Content="矩形" IsChecked="{Binding IsRectBrush}"
+                                      Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                      Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        </StackPanel>
+                    </Grid>
 
-                    <TextBlock Text="涂抹" FontWeight="Bold" Margin="0,6,0,6"
+                    <TextBlock Text="处理算法" FontWeight="Bold" Margin="0,0,0,6"
                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    <WrapPanel>
+                    <WrapPanel IsEnabled="{Binding IsRegionEditingAllowed}">
                         <Button Content="画区域" Command="{Binding DrawAndWipeCmd}" CommandParameter="draw" Margin="0,0,6,6" Padding="10,3"
                                 Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
                                 Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
@@ -83,20 +93,22 @@
                                 Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
                                 Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
                         <Button Content="开运算" Command="{Binding OpeningRegionCmd}" Margin="0,0,6,6" Padding="10,3"
-                                ToolTip="opening_circle，半径与画笔大小相同，去掉细小红色痕迹"
+                                ToolTip="半径与画笔大小相同，去掉细小区域痕迹"
+                                Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <Button Content="闭运算" Command="{Binding ClosingRegionCmd}" Margin="0,0,6,6" Padding="10,3"
+                                ToolTip="半径与画笔大小相同，填补细小缺口"
                                 Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
                                 Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
                         <Button Content="填充" Command="{Binding FillRegionCmd}" Margin="0,0,6,6" Padding="10,3"
-                                ToolTip="fill_up，填充区域内孔洞"
+                                ToolTip="填充区域内孔洞"
                                 Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
                                 Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        <Button Content="恢复" Command="{Binding DrawAndWipeCmd}" CommandParameter="recover" Margin="0,0,6,6" Padding="10,3"
+                        <Button Content="{Binding ResetButtonText}" Command="{Binding DrawAndWipeCmd}" CommandParameter="recover" Margin="0,0,6,6" Padding="10,3"
                                 Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
                                 Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
                     </WrapPanel>
-                    <TextBlock Text="左键涂抹，右键结束" Margin="0,0,0,10" Opacity="0.8"
-                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10" IsEnabled="{Binding IsRegionEditingAllowed}">
                         <hc:TextBox hc:TitleElement.Title="阈值：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="50"
                                      Width="150" Text="{Binding ThresholdValue}"
                                     Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
@@ -112,7 +124,27 @@
                                 Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
                     </StackPanel>
 
-                    <TextBlock Text="创建参数" FontWeight="Bold" Margin="0,6,0,6"
+                    <StackPanel Visibility="{Binding IsTemplateMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <TextBlock Text="模板类型" FontWeight="Bold" Margin="0,0,0,6"
+                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                        <RadioButton GroupName="TemplateKind" Content="轮廓模板" IsChecked="{Binding IsShapeTemplate}" Margin="0,0,16,0"
+                                     ToolTip="用涂抹区域的边缘轮廓建立形状模板"
+                                     Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                     Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <RadioButton GroupName="TemplateKind" Content="灰度模板" IsChecked="{Binding IsNccTemplate}" IsEnabled="{Binding IsRegionEditingAllowed}"
+                                     ToolTip="用涂抹区域内的灰度建立 NCC 模板"
+                                     Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                     Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,6" Visibility="{Binding CanUseContourEditor, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <WrapPanel>
+                            <Button Content="区域转轮廓" Command="{Binding RegionToContoursCmd}" Style="{StaticResource ContourButton}"/>
+                            <Button Content="擦轮廓" Command="{Binding EraseContoursCmd}"
+                                    IsEnabled="{Binding IsContourEditing}" Style="{StaticResource ContourButton}"/>
+                        </WrapPanel>
+                    </StackPanel>
+                    <TextBlock Text="创建参数" FontWeight="Bold" Margin="0,0,0,6"
                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
                     <hc:TextBox hc:TitleElement.Title="模板名称：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="80"
                                 Margin="0,0,0,6" Text="{Binding Info.ModelName}"
@@ -154,9 +186,10 @@
                         <ComboBoxItem Content="use_polarity"/>
                         <ComboBoxItem Content="ignore_global_polarity"/>
                     </hc:ComboBox>
+                    </StackPanel>
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="确定" Command="{Binding ConfirmCmd}" Margin="0,0,8,0" Padding="16,4"
+                        <Button Content="{Binding ConfirmButtonText}" Command="{Binding ConfirmCmd}" Margin="0,0,8,0" Padding="16,4"
                                 Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
                                 Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
                         <Button Content="关闭" Command="{Binding CancelCommand}" Padding="16,4"

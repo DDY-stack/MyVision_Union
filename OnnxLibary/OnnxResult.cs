@@ -13,6 +13,9 @@ namespace OnnxLibary
         public ResultDataBasic basic { get; set; }
         public Pose[] pose { get; set; }
 
+        /// <summary>美容针贴后处理结果；未启用或非指定类别时为空。</summary>
+        public NeedleMeasurement? NeedleMeasurement { get; set; }
+
         /// <summary>
         /// 存储还原后的掩膜数据。它是由0到1直接小数组成的矩阵，1代表掩膜部分
         /// </summary>
@@ -36,6 +39,12 @@ namespace OnnxLibary
         /// 长度（mm）
         /// </summary>
         public float DisplayLength;
+        /// <summary>标注框宽、高和对角线（mm），用于同时显示多个长度条件。</summary>
+        public double DisplayWidth;
+        public double DisplayHeight;
+        public double DisplayDiagonal;
+        /// <summary>分割掩膜的骨架长度（mm），独立于标注框尺寸。</summary>
+        public double DisplaySkeletonLength;
     }
     public class Pose
     {

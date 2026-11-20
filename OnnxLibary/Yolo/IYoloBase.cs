@@ -27,5 +27,6 @@ namespace OnnxLibary.Yolo
     {
         detect,//检测模型
         segment,//分割模型
+        classify,//分类模型
     }
 }

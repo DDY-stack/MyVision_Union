@@ -1,10 +1,12 @@
-using Microsoft.ML.OnnxRuntime;
+﻿using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using OpenCvSharp;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Security.Cryptography;
+using Company.ModelProtection;
 using System.Text.Json.Serialization;
 
 namespace OnnxLibary
@@ -13,8 +15,13 @@ namespace OnnxLibary
     /// HRNet 三通道曲线热图。后处理对齐 hrnet_curve_heatmap_predict_final.py：
     /// 普通预测质检、融合补救、端点续线、可选闭环提取。
     /// </summary>
-    public class HrnetCurveHeatmap : IOnnxBase
+    public class HrnetCurveHeatmap : IOnnxBase, IDisposable
     {
+        // 私有主密钥：不参与界面绑定或工程序列化。
+        private static readonly byte[] MasterKey = Convert.FromBase64String("r+NwX4UJY3geqDlg5KsctM8TSetV8wplFzeBr9/O7Vc=");
+
+        public bool IsEncryptedModel { get; set; }
+
         static readonly float[] ImageNetMean = { 0.485f, 0.456f, 0.406f };
         static readonly float[] ImageNetStd = { 0.229f, 0.224f, 0.225f };
 
@@ -30,6 +37,8 @@ namespace OnnxLibary
         InferenceSession? inferenceSession;
         [JsonIgnore]
         string? inputName;
+        [JsonIgnore]
+        bool inputFloat16;
         [JsonIgnore]
         Mat? sourceBgr;
         [JsonIgnore]
@@ -72,9 +81,30 @@ namespace OnnxLibary
         public bool LoadModel(string modelPath, int Processor, int IntraOpNumThreads)
         {
             using SessionOptions options = OnnxSessionOptions.Create(Processor, IntraOpNumThreads);
-            inferenceSession = new InferenceSession(modelPath, options);
+            InferenceSession nextSession;
+            if (IsEncryptedModel)
+            {
+                byte[] modelBytes = HrnetEncryptedModelReader.ReadOnnx(modelPath, keyId =>
+                    keyId == 1 ? MasterKey : throw new CryptographicException("不支持的模型密钥编号。"));
+                try
+                {
+                    nextSession = new InferenceSession(modelBytes, options);
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(modelBytes);
+                }
+            }
+            else
+            {
+                nextSession = new InferenceSession(modelPath, options);
+            }
+            inferenceSession?.Dispose();
+            inferenceSession = nextSession;
             inputName = inferenceSession.InputNames.First();
-            var inDim = inferenceSession.InputMetadata[inputName].Dimensions;
+            var inputMeta = inferenceSession.InputMetadata[inputName];
+            inputFloat16 = inputMeta.ElementDataType == TensorElementType.Float16;
+            var inDim = inputMeta.Dimensions;
             int h = inDim.Length > 2 ? inDim[2] : 0;
             int w = inDim.Length > 3 ? inDim[3] : 0;
             tensorH = h > 0 ? h : 768;
@@ -84,11 +114,22 @@ namespace OnnxLibary
             return true;
         }
 
+        public void Dispose()
+        {
+            inferenceSession?.Dispose();
+            inferenceSession = null;
+            sourceBgr?.Dispose();
+            sourceBgr = null;
+        }
+
         public List<OnnxResult> Predict(DenseTensor<float> ImageTensor, int Processor, int IntraOpNumThreads)
         {
             LastTimingLogs.Clear();
             if (inferenceSession == null || inputName == null || sourceBgr == null || sourceBgr.Empty())
+            {
+                LastTimingLogs.Add("识别失败 模型或图像无效");
                 return new List<OnnxResult>();
+            }
 
             var total = Stopwatch.StartNew();
             var step = new Stopwatch();
@@ -116,19 +157,37 @@ namespace OnnxLibary
                 if (tryClosed)
                 {
                     step.Restart();
-                    bool closedOk = TryClosedCurve(center, imgH, imgW, out float[,] closedCurve);
+                    bool closedOk = false;
+                    float[,] closedCurve = new float[0, 2];
+                    string closedError = "";
+                    try
+                    {
+                        closedOk = TryClosedCurve(center, imgH, imgW, out closedCurve);
+                    }
+                    catch (Exception ex)
+                    {
+                        closedOk = false;
+                        closedError = ex.Message;
+                    }
                     AddTiming(closedOk ? "闭环提取" : "闭环提取失败", step);
+                    if (!string.IsNullOrWhiteSpace(closedError))
+                        LastTimingLogs.Add(closedError);
                     if (closedOk)
                         return ToResult(closedCurve, center, imgH, imgW, startScore, endScore);
                     if (CurveTypeIndex == 2)
+                    {
+                        LastTimingLogs.Add(string.IsNullOrWhiteSpace(closedError)
+                            ? "识别失败 闭环提取失败"
+                            : $"识别失败 {closedError}");
                         return new List<OnnxResult>();
+                    }
                 }
 
                 using var ordinaryCenter = FloatMat(center, imgH, imgW);
                 Quality ordinaryQuality;
                 step.Restart();
                 float[,]? ordinaryCurve = TryRunCurve(center, ordinaryCenter, start, end, imgH, imgW, startScore, endScore, out ordinaryQuality);
-                AddTiming($"普通后处理 质检{(ordinaryQuality.Qualified ? "合格" : "不合格")}", step);
+                AddTiming($"普通后处理 质检{(ordinaryQuality.Qualified ? "合格" : "不合格")}{FormatReason(ordinaryQuality.Reason)}", step);
 
                 float[]? fusedCenterArr = null;
                 Quality? fusedQuality = null;
@@ -144,13 +203,13 @@ namespace OnnxLibary
                         using var fusedCenter = FloatMat(fusedCenterArr, imgH, imgW);
                         fusedCurve = TryRunCurve(fusedCenterArr, fusedCenter, fs, fe, imgH, imgW, fss, fes, out Quality fq);
                         fusedQuality = fq;
-                        AddTiming("融合后处理", step);
+                        AddTiming($"融合后处理 质检{(fq.Qualified ? "合格" : "不合格")}{FormatReason(fq.Reason)}", step);
                     }
-                    catch
+                    catch (Exception ex)
                     {
                         fusedCurve = null;
-                        fusedQuality = null;
-                        LastTimingLogs.Add("融合补救失败");
+                        fusedQuality = Quality.Failed(ex.Message);
+                        LastTimingLogs.Add($"融合补救失败 {ex.Message}");
                     }
                 }
                 else
@@ -190,12 +249,29 @@ namespace OnnxLibary
                 }
                 else
                 {
+                    string why = string.Join("；", new[]
+                    {
+                        ordinaryQuality.Reason,
+                        fusedQuality?.Reason
+                    }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                    LastTimingLogs.Add(string.IsNullOrWhiteSpace(why) ? "识别失败 未找到曲线" : $"识别失败 {why}");
                     return new List<OnnxResult>();
                 }
 
                 using var selectedMat = FloatMat(selectedCenter, imgH, imgW);
                 step.Restart();
-                var (extended, added) = ExtendCurve(finalCurve, selectedMat, imgH, imgW);
+                float[,] extended = finalCurve;
+                int added = 0;
+                try
+                {
+                    (extended, added) = ExtendCurve(finalCurve, selectedMat, imgH, imgW);
+                }
+                catch (Exception ex)
+                {
+                    LastTimingLogs.Add($"续线失败 {ex.Message}");
+                    extended = finalCurve;
+                    added = 0;
+                }
                 if (added >= 8)
                 {
                     Quality extQuality = Assess(extended, selectedMat, imgH, imgW, finalQuality.StartScore, finalQuality.EndScore);
@@ -208,12 +284,16 @@ namespace OnnxLibary
                     }
                 }
                 AddTiming($"续线 +{added}点", step);
+                if (!finalQuality.Qualified)
+                    LastTimingLogs.Add(string.IsNullOrWhiteSpace(finalQuality.Reason)
+                        ? "识别失败"
+                        : $"识别失败 {finalQuality.Reason}");
 
                 return ToResult(finalCurve, selectedCenter, imgH, imgW, finalQuality.StartScore, finalQuality.EndScore);
             }
-            catch
+            catch (Exception ex)
             {
-                LastTimingLogs.Add("抓边失败");
+                LastTimingLogs.Add($"识别失败 {ex.Message}");
                 return new List<OnnxResult>();
             }
             finally
@@ -227,14 +307,26 @@ namespace OnnxLibary
             LastTimingLogs.Add($"{name} {sw.Elapsed.TotalMilliseconds:F0}ms");
         }
 
+        static string FormatReason(string reason) =>
+            string.IsNullOrWhiteSpace(reason) ? "" : " " + reason;
+
         float[,]? TryRunCurve(float[] center, Mat centerMat, Point2f start, Point2f end, int imgH, int imgW,
             float startScore, float endScore, out Quality quality)
         {
-            quality = Quality.Failed();
+            quality = Quality.Failed("寻路失败");
             var raw = Trace(center, imgH, imgW, start, end);
             if (raw == null || raw.GetLength(0) < 2)
                 return null;
-            var curve = FinishCurve(raw, centerMat);
+            float[,] curve;
+            try
+            {
+                curve = FinishCurve(raw, centerMat);
+            }
+            catch (Exception ex)
+            {
+                quality = Quality.Failed(ex.Message);
+                return null;
+            }
             ClipCurve(curve, imgW, imgH);
             quality = Assess(curve, centerMat, imgH, imgW, startScore, endScore);
             return curve;
@@ -329,10 +421,10 @@ namespace OnnxLibary
 
                     IReadOnlyCollection<NamedOnnxValue> container = new List<NamedOnnxValue>
                     {
-                        NamedOnnxValue.CreateFromTensor(inputName!, tensor)
+                        OnnxHelper.CreateInput(inputName!, tensor, inputFloat16)
                     };
                     using var runResults = inferenceSession!.Run(container);
-                    var hm = runResults.First().AsTensor<float>();
+                    var hm = OnnxHelper.AsFloatTensor(runResults.First());
                     BlendTile(result, weights, hm, window, x0, y0, th, tw, h, w, patch);
                     tileCount++;
                 }
@@ -741,11 +833,18 @@ namespace OnnxLibary
             float tortuosity = (float)(length / Math.Max(endpointDistance, 1f));
             float lengthRatio = (float)(length / Math.Max(diagonal, 1e-6f));
             float endpointRatio = endpointDistance / Math.Max(diagonal, 1e-6f);
-            bool qualified = endpointRatio >= MinEndpointDistanceRatio
-                && lengthRatio >= MinCurveLengthRatio
-                && lowRatio <= MaxLowProbabilityRatio
-                && longestLowRatio <= MaxContinuousLowRatio
-                && tortuosity <= MaxTortuosity;
+            var reasons = new List<string>();
+            if (endpointRatio < MinEndpointDistanceRatio)
+                reasons.Add("起终点过近");
+            if (lengthRatio < MinCurveLengthRatio)
+                reasons.Add("曲线过短");
+            if (lowRatio > MaxLowProbabilityRatio)
+                reasons.Add("低热度占比过高");
+            if (longestLowRatio > MaxContinuousLowRatio)
+                reasons.Add("存在过长连续断段");
+            if (tortuosity > MaxTortuosity)
+                reasons.Add("曲线折返异常");
+            bool qualified = reasons.Count == 0;
             float score = 2.8f * meanP
                 + 0.35f * Math.Min(lengthRatio, 1.2f)
                 + 0.20f * MathF.Sqrt(Math.Max(startScore * endScore, 0))
@@ -758,7 +857,8 @@ namespace OnnxLibary
                 Score = score,
                 CurveLengthRatio = lengthRatio,
                 StartScore = startScore,
-                EndScore = endScore
+                EndScore = endScore,
+                Reason = qualified ? "" : string.Join("、", reasons)
             };
         }
 
@@ -957,8 +1057,14 @@ namespace OnnxLibary
             unsafe
             {
                 byte* p = (byte*)binary.DataPointer;
-                for (int i = 0; i < h * w; i++)
-                    p[i] = center[i] >= threshold ? (byte)255 : (byte)0;
+                int stepBytes = (int)binary.Step();
+                for (int y = 0; y < h; y++)
+                {
+                    byte* row = p + y * stepBytes;
+                    int src = y * w;
+                    for (int x = 0; x < w; x++)
+                        row[x] = center[src + x] >= threshold ? (byte)255 : (byte)0;
+                }
             }
             using var kernel = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(9, 9));
             Cv2.MorphologyEx(binary, binary, MorphTypes.Close, kernel, iterations: 2);
@@ -989,10 +1095,17 @@ namespace OnnxLibary
                     pts[i, 0] = contour[i].X;
                     pts[i, 1] = contour[i].Y;
                 }
-                var closed = CyclicResample(pts, Math.Max(OutputPoints * 2, 400));
-                closed = RefineClosed(closed, centerMat, ridgeRadius);
-                closed = CyclicResample(closed, Math.Max(20, OutputPoints));
-                closed = RefineClosed(closed, centerMat, ridgeRadius);
+                float[,] closed;
+                try
+                {
+                    closed = CyclicResample(pts, Math.Max(OutputPoints * 2, 400));
+                    closed = RefineClosed(closed, centerMat, ridgeRadius);
+                    closed = CyclicRandomSample(closed, Math.Max(20, OutputPoints));
+                }
+                catch (InvalidOperationException)
+                {
+                    continue;
+                }
                 var xs = new float[closed.GetLength(0)];
                 var ys = new float[closed.GetLength(0)];
                 for (int i = 0; i < xs.Length; i++)
@@ -1022,35 +1135,11 @@ namespace OnnxLibary
 
         float[,] CyclicResample(float[,] points, int count)
         {
-            int n = points.GetLength(0);
-            if (n < 8)
-                throw new InvalidOperationException("闭合轮廓点数不足");
-            var closed = new List<Point2f>(n + 1);
-            for (int i = 0; i < n; i++)
-                closed.Add(new Point2f(points[i, 0], points[i, 1]));
-            closed.Add(closed[0]);
-            var dist = new double[closed.Count];
-            for (int i = 1; i < closed.Count; i++)
-                dist[i] = dist[i - 1] + Hypot(closed[i].X - closed[i - 1].X, closed[i].Y - closed[i - 1].Y);
-            if (dist[^1] < 10)
-                throw new InvalidOperationException("闭合轮廓周长不足");
+            BuildClosedPolyline(points, out var closed, out var dist);
             int outN = Math.Max(8, count);
             var result = new float[outN, 2];
             for (int i = 0; i < outN; i++)
-            {
-                double t = dist[^1] * i / outN;
-                int lo = 0, hi = dist.Length - 1;
-                while (lo + 1 < hi)
-                {
-                    int mid = (lo + hi) / 2;
-                    if (dist[mid] < t) lo = mid;
-                    else hi = mid;
-                }
-                double span = dist[hi] - dist[lo];
-                double a = span > 1e-12 ? (t - dist[lo]) / span : 0;
-                result[i, 0] = (float)(closed[lo].X + a * (closed[hi].X - closed[lo].X));
-                result[i, 1] = (float)(closed[lo].Y + a * (closed[hi].Y - closed[lo].Y));
-            }
+                InterpolateClosed(closed, dist, dist[^1] * i / outN, out result[i, 0], out result[i, 1]);
             int rounds = Math.Max(1, (int)Math.Round(CurveSmoothness));
             var tmp = new float[outN, 2];
             for (int r = 0; r < rounds; r++)
@@ -1067,6 +1156,51 @@ namespace OnnxLibary
                 Array.Copy(tmp, result, tmp.Length);
             }
             return result;
+        }
+
+        static float[,] CyclicRandomSample(float[,] points, int count)
+        {
+            BuildClosedPolyline(points, out var closed, out var dist);
+            int outN = Math.Max(8, count);
+            var ts = new double[outN];
+            for (int i = 0; i < outN; i++)
+                ts[i] = Random.Shared.NextDouble() * dist[^1];
+            Array.Sort(ts);
+            var result = new float[outN, 2];
+            for (int i = 0; i < outN; i++)
+                InterpolateClosed(closed, dist, ts[i], out result[i, 0], out result[i, 1]);
+            return result;
+        }
+
+        static void BuildClosedPolyline(float[,] points, out List<Point2f> closed, out double[] dist)
+        {
+            int n = points.GetLength(0);
+            if (n < 8)
+                throw new InvalidOperationException("闭合轮廓点数不足");
+            closed = new List<Point2f>(n + 1);
+            for (int i = 0; i < n; i++)
+                closed.Add(new Point2f(points[i, 0], points[i, 1]));
+            closed.Add(closed[0]);
+            dist = new double[closed.Count];
+            for (int i = 1; i < closed.Count; i++)
+                dist[i] = dist[i - 1] + Hypot(closed[i].X - closed[i - 1].X, closed[i].Y - closed[i - 1].Y);
+            if (dist[^1] < 10)
+                throw new InvalidOperationException("闭合轮廓周长不足");
+        }
+
+        static void InterpolateClosed(List<Point2f> closed, double[] dist, double t, out float x, out float y)
+        {
+            int lo = 0, hi = dist.Length - 1;
+            while (lo + 1 < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (dist[mid] < t) lo = mid;
+                else hi = mid;
+            }
+            double span = dist[hi] - dist[lo];
+            double a = span > 1e-12 ? (t - dist[lo]) / span : 0;
+            x = (float)(closed[lo].X + a * (closed[hi].X - closed[lo].X));
+            y = (float)(closed[lo].Y + a * (closed[hi].Y - closed[lo].Y));
         }
 
         static float[,] Resample(float[,] points, int count)
@@ -1369,11 +1503,13 @@ namespace OnnxLibary
             public float CurveLengthRatio;
             public float StartScore;
             public float EndScore;
+            public string Reason;
 
-            public static Quality Failed() => new Quality
+            public static Quality Failed(string reason = "") => new Quality
             {
                 Qualified = false,
-                Score = -1e9f
+                Score = -1e9f,
+                Reason = reason ?? ""
             };
         }
     }

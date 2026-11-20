@@ -10,7 +10,7 @@ using static System.Formats.Asn1.AsnWriter;
 
 namespace OnnxLibary.Yolo
 {
-    public class YoloDetect : IYoloBase
+    public class YoloDetect : IYoloBase, IDisposable
     {
         private InferenceSession inferenceSession;
         private string inputName;
@@ -32,6 +32,12 @@ namespace OnnxLibary.Yolo
             tensorH = inferenceSession.InputMetadata[inputName].Dimensions[2];
             tensorW = inferenceSession.InputMetadata[inputName].Dimensions[3];
             version = ver;
+        }
+
+        public void Dispose()
+        {
+            inferenceSession?.Dispose();
+            inferenceSession = null;
         }
 
         public List<OnnxResult> Predict(DenseTensor<float> ImageTensor, float[] confidences, float iouThreshold)

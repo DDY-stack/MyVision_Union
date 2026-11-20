@@ -5,6 +5,7 @@
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Resource\MyV.ico</ApplicationIcon>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
   <ItemGroup>
     <None Remove="Libs\halcondotnetxl.dll" />
@@ -39,11 +40,23 @@
     <Content Include="Libs\hdevenginedotnetxl.dll">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
+    <Content Include="Libs\MvCameraControl.Net.dll">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Libs\GxIAPINET.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Reference Include="GxIAPINET">
+      <HintPath>Libs\GxIAPINET.dll</HintPath>
+    </Reference>
     <Reference Include="halcondotnetxl">
       <HintPath>Libs\halcondotnetxl.dll</HintPath>
     </Reference>
     <Reference Include="hdevenginedotnetxl">
       <HintPath>Libs\hdevenginedotnetxl.dll</HintPath>
+    </Reference>
+    <Reference Include="MvCameraControl.Net">
+      <HintPath>Libs\MvCameraControl.Net.dll</HintPath>
     </Reference>
     <Resource Include="Resource\iconfont.ttf">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>

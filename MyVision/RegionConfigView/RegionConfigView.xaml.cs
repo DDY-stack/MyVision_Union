@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using HalconDotNet;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -23,6 +24,12 @@ namespace MyVision.RegionConfigView
         public RegionConfigView()
         {
             InitializeComponent();
+        }
+
+        private void OnHalconMouseMove(object sender, HSmartWindowControlWPF.HMouseEventArgsWPF e)
+        {
+            if (DataContext is RegionConfigViewModel.RegionConfigViewModel viewModel)
+                viewModel.UpdatePreviewPointer(e.Row, e.Column);
         }
     }
 }

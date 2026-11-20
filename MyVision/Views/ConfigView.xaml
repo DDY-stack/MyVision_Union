@@ -25,9 +25,6 @@
                         <ColumnDefinition></ColumnDefinition>
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <CheckBox Content="钢片焊点" IsChecked="{Binding sysInfo.IsCy, Source={x:Static md:GlobalData.Instance}}" Margin="10"
-                                  Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
-                                  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
                         <CheckBox Content="TCP长连接" IsChecked="{Binding sysInfo.IsTcpLongConnection, Source={x:Static md:GlobalData.Instance}}" Margin="10"
                                   ToolTip="勾选后回包不关连接，继续等下一包；不勾选则回完即断（默认）"
                                   Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
@@ -57,6 +54,15 @@
                                 <ComboBoxItem.Style>
                                     <Style TargetType="ComboBoxItem">
                                         <Setter Property="Background" Value="#C4C4C4"/>
+                                        <Setter Property="Foreground" Value="#1A1A1A"/>
+                                        <Setter Property="Height" Value="30"></Setter>
+                                    </Style>
+                                </ComboBoxItem.Style>
+                            </ComboBoxItem>
+                            <ComboBoxItem Content="白色">
+                                <ComboBoxItem.Style>
+                                    <Style TargetType="ComboBoxItem">
+                                        <Setter Property="Background" Value="#F0F0F0"/>
                                         <Setter Property="Foreground" Value="#1A1A1A"/>
                                         <Setter Property="Height" Value="30"></Setter>
                                     </Style>

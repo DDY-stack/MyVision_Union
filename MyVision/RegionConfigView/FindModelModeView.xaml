@@ -8,6 +8,9 @@
              xmlns:hc="https://handyorg.github.io/handycontrol"
              xmlns:md="clr-namespace:MyVision.Models"
              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,0,0,10">
             <hc:ComboBox hc:TitleElement.Title="模板：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
@@ -53,10 +56,13 @@
                 </ComboBox.ItemContainerStyle>
             </hc:ComboBox>
             <StackPanel Orientation="Horizontal" Margin="10">
-                <RadioButton GroupName="Mode" IsChecked="{Binding RegionInfo.TemplateMatchingInfo.IsPresenceMode}" Content="有无检测"
+                <RadioButton GroupName="Mode" IsChecked="{Binding RegionInfo.TemplateMatchingInfo.IsLocateMode}" Content="模板定位"
                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></RadioButton>
                 <RadioButton GroupName="Mode" IsChecked="{Binding RegionInfo.TemplateMatchingInfo.IsOffsetMode}" Content="偏移检测" Margin="20,0,0,0"
+                             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></RadioButton>
+                <RadioButton GroupName="Mode" IsChecked="{Binding RegionInfo.TemplateMatchingInfo.IsDefectMode}" Content="瑕疵检测" Margin="20,0,0,0"
                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></RadioButton>
             </StackPanel>
@@ -73,80 +79,312 @@
                         Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
             </StackPanel>
 
-            <TextBlock Text="匹配参数" Margin="10,10,10,0" FontWeight="Bold"
-                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-            <hc:TextBox hc:TitleElement.Title="最低分数：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
-                        Width="200" Margin="10,5" HorizontalAlignment="Left"
-                        Text="{Binding RegionInfo.TemplateMatchingInfo.MinScore}"
-                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-            <hc:TextBox hc:TitleElement.Title="金字塔：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
-                        Width="200" Margin="10,5" HorizontalAlignment="Left"
-                        Text="{Binding RegionInfo.TemplateMatchingInfo.NumLevels}"
-                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-            <hc:ComboBox hc:TitleElement.Title="查询精度：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
-                         Width="200" Margin="10,5" HorizontalAlignment="Left" SelectedValuePath="Content"
-                         SelectedValue="{Binding RegionInfo.TemplateMatchingInfo.SubPixel}"
-                         Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                         Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
-                <ComboBox.ItemContainerStyle>
-                    <Style TargetType="ComboBoxItem">
-                        <Setter Property="Height" Value="30"/>
-                        <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    </Style>
-                </ComboBox.ItemContainerStyle>
-                <ComboBoxItem Content="least_squares"/>
-                <ComboBoxItem Content="none"/>
-                <ComboBoxItem Content="interpolation"/>
-                <ComboBoxItem Content="least_squares_high"/>
-                <ComboBoxItem Content="least_squares_very_high"/>
-            </hc:ComboBox>
-            <hc:TextBox hc:TitleElement.Title="贪婪值：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
-                        Width="200" Margin="10,5" HorizontalAlignment="Left"
-                        Text="{Binding RegionInfo.TemplateMatchingInfo.Greediness}"
-                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-            <hc:TextBox hc:TitleElement.Title="最大重叠：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
-                        Width="200" Margin="10,5" HorizontalAlignment="Left"
-                        Text="{Binding RegionInfo.TemplateMatchingInfo.MaxOverlap}"
-                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <Expander IsExpanded="False" Margin="5" BorderThickness="1"
+                      Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <Expander.Header>
+                    <TextBlock Text="匹配参数"
+                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                </Expander.Header>
+                <StackPanel>
+                    <hc:TextBox hc:TitleElement.Title="最低分数：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                Width="200" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.MinScore}"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="匹配数量：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                Width="200" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.NumMatches}"
+                                ToolTip="一次最多返回几个匹配目标，至少为 1"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="金字塔：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                Width="200" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.NumLevels}"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:ComboBox hc:TitleElement.Title="查询精度：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                 Width="200" Margin="10,5" HorizontalAlignment="Left" SelectedValuePath="Content"
+                                 SelectedValue="{Binding RegionInfo.TemplateMatchingInfo.SubPixel}"
+                                 Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                 Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                        <ComboBox.ItemContainerStyle>
+                            <Style TargetType="ComboBoxItem">
+                                <Setter Property="Height" Value="30"/>
+                                <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            </Style>
+                        </ComboBox.ItemContainerStyle>
+                        <ComboBoxItem Content="least_squares"/>
+                        <ComboBoxItem Content="none"/>
+                        <ComboBoxItem Content="interpolation"/>
+                        <ComboBoxItem Content="least_squares_high"/>
+                        <ComboBoxItem Content="least_squares_very_high"/>
+                    </hc:ComboBox>
+                    <hc:TextBox hc:TitleElement.Title="贪婪值：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                Width="200" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.Greediness}"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="最大重叠：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                Width="200" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.MaxOverlap}"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                </StackPanel>
+            </Expander>
 
-            <TextBlock Text="偏移阈值" Margin="10,10,10,0" FontWeight="Bold"
-                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-            <hc:TextBox hc:TitleElement.Title="行偏移：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
-                        Width="200" Margin="10,5" HorizontalAlignment="Left"
-                        Text="{Binding RegionInfo.TemplateMatchingInfo.MaxOffsetRow}"
-                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-            <hc:TextBox hc:TitleElement.Title="列偏移：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
-                        Width="200" Margin="10,5" HorizontalAlignment="Left"
-                        Text="{Binding RegionInfo.TemplateMatchingInfo.MaxOffsetCol}"
-                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-            <hc:TextBox hc:TitleElement.Title="角度偏移：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
-                        Width="200" Margin="10,5" HorizontalAlignment="Left"
-                        Text="{Binding RegionInfo.TemplateMatchingInfo.MaxOffsetAngle}"
-                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-            <hc:ComboBox hc:TitleElement.Title="角度计算：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
-                         Width="200" Margin="10,5" HorizontalAlignment="Left" SelectedValuePath="Content"
-                         SelectedValue="{Binding RegionInfo.TemplateMatchingInfo.AngleCalcMode}"
-                         Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                         Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
-                <ComboBox.ItemContainerStyle>
-                    <Style TargetType="ComboBoxItem">
-                        <Setter Property="Height" Value="30"/>
-                        <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    </Style>
-                </ComboBox.ItemContainerStyle>
-                <ComboBoxItem Content="180以内"/>
-                <ComboBoxItem Content="90内"/>
-            </hc:ComboBox>
+            <Expander IsExpanded="False" Margin="5" BorderThickness="1"
+                      Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <Expander.Header>
+                    <TextBlock Text="偏移阈值"
+                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                </Expander.Header>
+                <StackPanel>
+                    <hc:TextBox hc:TitleElement.Title="X偏移：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                Width="200" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.MaxOffsetCol}"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="Y偏移：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                Width="200" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.MaxOffsetRow}"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="角度偏移：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                Width="200" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.MaxOffsetAngle}"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:ComboBox hc:TitleElement.Title="角度计算：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                 Width="200" Margin="10,5" HorizontalAlignment="Left" SelectedValuePath="Content"
+                                 SelectedValue="{Binding RegionInfo.TemplateMatchingInfo.AngleCalcMode}"
+                                 Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                 Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                        <ComboBox.ItemContainerStyle>
+                            <Style TargetType="ComboBoxItem">
+                                <Setter Property="Height" Value="30"/>
+                                <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            </Style>
+                        </ComboBox.ItemContainerStyle>
+                        <ComboBoxItem Content="180以内"/>
+                        <ComboBoxItem Content="90内"/>
+                    </hc:ComboBox>
+                </StackPanel>
+            </Expander>
 
+            <Expander IsExpanded="True" Margin="5" BorderThickness="1"
+                      Visibility="{Binding RegionInfo.TemplateMatchingInfo.IsDefectMode, Converter={StaticResource BoolToVis}}"
+                      Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <Expander.Header>
+                    <TextBlock Text="瑕疵检测"
+                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                </Expander.Header>
+                <StackPanel>
+                    <TextBlock Text="先提取实际区域，再与模板比较：Missing = 模板减实际，Extra = 实际减模板。"
+                               Margin="10,5" TextWrapping="Wrap"
+                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <CheckBox Content="检测缺失（Missing）" Margin="10,5" HorizontalAlignment="Left"
+                              IsChecked="{Binding RegionInfo.TemplateMatchingInfo.DefectDetectMissing}"
+                              ToolTip="勾选后检测缺失，未勾选时缺失不参与 NG 判定"
+                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="Missing面积：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="100"
+                                Width="230" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.DefectMissingArea}"
+                                IsEnabled="{Binding RegionInfo.TemplateMatchingInfo.DefectDetectMissing}"
+                                ToolTip="模板有、当前没有的区域，面积小于该值不算 Missing"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <CheckBox Content="检测多出（Extra）" Margin="10,5" HorizontalAlignment="Left"
+                              IsChecked="{Binding RegionInfo.TemplateMatchingInfo.DefectDetectExtra}"
+                              ToolTip="勾选后检测多出，未勾选时多出不参与 NG 判定"
+                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="Extra面积：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="100"
+                                Width="230" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.DefectFatArea}"
+                                IsEnabled="{Binding RegionInfo.TemplateMatchingInfo.DefectDetectExtra}"
+                                ToolTip="当前有、模板没有的区域，面积小于该值不算 Extra"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="均值窗口：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="100"
+                                Width="230" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.DefectMeanSize}"
+                                ToolTip="计算局部均值的正方形窗口边长，单位为像素；用于适应局部亮度变化"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="阈值偏差：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="100"
+                                Width="230" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.DefectOffset}"
+                                ToolTip="实际像素与局部均值的差值：亮产品选局部偏亮的区域，暗产品选局部偏暗的区域"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="搜索扩展：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="100"
+                                Width="230" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.DefectSearchMargin}"
+                                ToolTip="模板凸包向外扩展的半径，单位为像素；扩展区域内提取实际区域，用于发现模板外的 Extra"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <CheckBox Content="自动补全实际区域" Margin="10,5" HorizontalAlignment="Left"
+                              IsChecked="{Binding RegionInfo.TemplateMatchingInfo.DefectAutoPatch}"
+                              ToolTip="补全阈值根据当前图像自动计算，无需输入固定灰度值；可避免宽笔画内部漏选"
+                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="补全系数：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="100"
+                                Width="230" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.DefectPatchRatio}"
+                                IsEnabled="{Binding RegionInfo.TemplateMatchingInfo.DefectAutoPatch}"
+                                ToolTip="取模板区内已检出笔画灰度众数的比例，范围 0.01～1，默认 0.75；用于自动补全宽笔画，避免内部漏选"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <TextBlock Text="自动补全根据当前图像计算，无需设置固定灰度值。"
+                               Margin="10,2,10,5" TextWrapping="Wrap"
+                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:TextBox hc:TitleElement.Title="边缘容差：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                Width="200" Margin="10,5" HorizontalAlignment="Left"
+                                Text="{Binding RegionInfo.TemplateMatchingInfo.DefectEdge}"
+                                ToolTip="模板边缘向内、向外各忽略这么多像素，避免轮廓错位被画成一圈。0 表示直接相减"
+                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <hc:ComboBox hc:TitleElement.Title="产品明暗：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
+                                 Width="200" Margin="10,5" HorizontalAlignment="Left" SelectedValuePath="Tag"
+                                 SelectedValue="{Binding RegionInfo.TemplateMatchingInfo.DefectPolarity}"
+                                 ToolTip="产品比背景亮时选亮，比背景暗时选暗；决定实际区域的提取方向"
+                                 Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                 Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                        <ComboBox.ItemContainerStyle>
+                            <Style TargetType="ComboBoxItem">
+                                <Setter Property="Height" Value="30"/>
+                                <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            </Style>
+                        </ComboBox.ItemContainerStyle>
+                        <ComboBoxItem Content="暗" Tag="dark"/>
+                        <ComboBoxItem Content="亮" Tag="light"/>
+                    </hc:ComboBox>
+                </StackPanel>
+            </Expander>
+
+            <Expander IsExpanded="False" Margin="5" BorderThickness="1"
+                      Visibility="{Binding RegionInfo.TemplateMatchingInfo.IsLocateMode, Converter={StaticResource BoolToVis}}"
+                      Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <Expander.Header>
+                    <TextBlock Text="结果输出"
+                               Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                </Expander.Header>
+                <StackPanel>
+                    <StackPanel.Resources>
+                        <Style x:Key="OutputCellBox" TargetType="hc:TextBox">
+                            <Setter Property="Margin" Value="4,2"/>
+                            <Setter Property="MinWidth" Value="50"/>
+                            <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        </Style>
+                        <Style x:Key="OutputHeader" TargetType="TextBlock">
+                            <Setter Property="Margin" Value="4,2"/>
+                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                            <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        </Style>
+                        <Style x:Key="OutputAxis" TargetType="TextBlock">
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        </Style>
+                    </StackPanel.Resources>
+                    <StackPanel Orientation="Horizontal" Margin="5,5,5,0">
+                        <hc:TextBox hc:TitleElement.Title="IP：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="30"
+                                    Width="150" Margin="5,5" HorizontalAlignment="Left"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputModbusIp}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <hc:TextBox hc:TitleElement.Title="端口：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="50"
+                                    Width="100" Margin="5,5" HorizontalAlignment="Left"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputModbusPort}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    </StackPanel>
+                    <Grid Margin="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="28"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Column="1" Style="{StaticResource OutputHeader}" Text="标准值"/>
+                        <TextBlock Grid.Column="2" Style="{StaticResource OutputHeader}" Text="系数"/>
+                        <TextBlock Grid.Column="3" Style="{StaticResource OutputHeader}" Text="偏移量"/>
+                        <TextBlock Grid.Column="4" Style="{StaticResource OutputHeader}" Text="地址"/>
+
+                        <TextBlock Grid.Row="1" Style="{StaticResource OutputAxis}" Text="X"/>
+                        <hc:TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputXStandard}"/>
+                        <hc:TextBox Grid.Row="1" Grid.Column="2" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputXCoeff}"/>
+                        <hc:TextBox Grid.Row="1" Grid.Column="3" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputXShift}"/>
+                        <hc:TextBox Grid.Row="1" Grid.Column="4" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputXAddress}"/>
+
+                        <TextBlock Grid.Row="2" Style="{StaticResource OutputAxis}" Text="Y"/>
+                        <hc:TextBox Grid.Row="2" Grid.Column="1" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputYStandard}"/>
+                        <hc:TextBox Grid.Row="2" Grid.Column="2" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputYCoeff}"/>
+                        <hc:TextBox Grid.Row="2" Grid.Column="3" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputYShift}"/>
+                        <hc:TextBox Grid.Row="2" Grid.Column="4" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputYAddress}"/>
+
+                        <TextBlock Grid.Row="3" Style="{StaticResource OutputAxis}" Text="α"/>
+                        <hc:TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputAlphaStandard}"/>
+                        <hc:TextBox Grid.Row="3" Grid.Column="2" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputAlphaCoeff}"/>
+                        <hc:TextBox Grid.Row="3" Grid.Column="3" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputAlphaShift}"/>
+                        <hc:TextBox Grid.Row="3" Grid.Column="4" Style="{StaticResource OutputCellBox}"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputAlphaAddress}"/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal">
+                        <hc:TextBox hc:TitleElement.Title="地址:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="40"
+                                    Width="90" Margin="5,5" HorizontalAlignment="Left"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputDoneAddress}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <hc:TextBox hc:TitleElement.Title="OK：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="40"
+                                    Width="80" Margin="5,5" HorizontalAlignment="Left"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputDoneValue}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <hc:TextBox hc:TitleElement.Title="NG：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="40"
+                                    Width="80" Margin="5,5" HorizontalAlignment="Left"
+                                    Text="{Binding RegionInfo.TemplateMatchingInfo.OutputNgValue}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
+
+
+
+            <StackPanel Orientation="Horizontal" Margin="10,10,10,5"
+                        Visibility="{Binding RegionInfo.TemplateMatchingInfo.IsLocateMode, Converter={StaticResource BoolToVis}}">
+                <Button Content="TCP 自动多点标定" Command="{Binding AutoCalibrationCmd}" Padding="16,4"
+                        Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                <CheckBox Content="显示机械坐标" IsChecked="{Binding RegionConfig.ShowMachineCoordinates, Mode=TwoWay}"
+                          Margin="10,0,0,0" VerticalAlignment="Center"
+                          Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            </StackPanel>
             <Button Content="测试匹配" Command="{Binding TestMatchCmd}" Margin="10,15,10,5" HorizontalAlignment="Left" Padding="16,4"
                     Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
                     Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>

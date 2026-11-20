@@ -25,6 +25,7 @@ namespace MyVision.Models.Structures
 {
     public class RegionInfo:BindableBase
     {
+        public string RegionKey { get; set; } = Guid.NewGuid().ToString("N");
         private int index = 0;
         /// <summary>
         /// 区域序号
@@ -64,7 +65,7 @@ namespace MyVision.Models.Structures
             set { SetProperty(ref reduceRois, value); }
         }
 
-        private List<string> imageId = new List<string>();
+        private List<string> imageId = new List<string> { "0" };
         /// <summary>
         /// 作用图片ID
         /// </summary>
@@ -81,7 +82,11 @@ namespace MyVision.Models.Structures
         public int ModeIndex
         {
             get { return modeIndex; }
-            set { SetProperty(ref modeIndex, value); }
+            set
+            {
+                if (SetProperty(ref modeIndex, value) && value != 4)
+                    ImageDiffInfo?.ClearCache();
+            }
         }
 
         private bool isRun = true;
@@ -156,16 +161,6 @@ namespace MyVision.Models.Structures
         }
         #endregion
 
-        private string copyDeepLearningModelTimestamp = "";
-        /// <summary>
-        /// 公共模型时间戳（为空则表示不是公共模型）
-        /// </summary>
-        public string CopyDeepLearningModelTimestamp
-        {
-            get { return copyDeepLearningModelTimestamp; }
-            set { SetProperty(ref copyDeepLearningModelTimestamp, value); }
-        }
-
         private DeepLearningInfo deepLearningInfo = new();
         /// <summary>
         /// 深度学习模式类
@@ -203,7 +198,12 @@ namespace MyVision.Models.Structures
         public ImageDiffInfo ImageDiffInfo
         {
             get { return imageDiffInfo; }
-            set { SetProperty(ref imageDiffInfo, value); }
+            set
+            {
+                if (!ReferenceEquals(imageDiffInfo, value))
+                    imageDiffInfo?.ClearCache();
+                SetProperty(ref imageDiffInfo, value);
+            }
         }
 
 
@@ -238,9 +238,10 @@ namespace MyVision.Models.Structures
                 DeepLearningInfo.AlgorithmIndex = 3;
         }
 
-        public bool IsGrabEdge => ModeIndex == 5 || (ModeIndex == 1 && DeepLearningInfo.IsGrabEdgeAlgorithm);
+        public bool IsGrabEdge => ModeIndex == 5
+            || (ModeIndex == 1 && DeepLearningInfo != null && DeepLearningInfo.IsGrabEdgeAlgorithm);
 
-        public void Init(ProcessInfo processInfo = null)
+        public void Init(ProcessInfo processInfo = null, bool throwOnError = false)
         {
             NormalizeMode();
             if (ModeIndex == 0)
@@ -249,18 +250,11 @@ namespace MyVision.Models.Structures
             }
             else if (ModeIndex == 1 || ModeIndex == 5)
             {
-                if (ModeIndex == 1 && !string.IsNullOrEmpty(CopyDeepLearningModelTimestamp))
-                {
-                    
-                }
-                else
-                {
-                    DeepLearningInfo.Init();
-                }
+                DeepLearningInfo.Init();
             }
             else if(ModeIndex == 2)
             {
-                TemplateMatchingInfo.Init();
+                TemplateMatchingInfo.Init(throwOnError);
             }
             else if(ModeIndex == 3)
             {
@@ -269,6 +263,67 @@ namespace MyVision.Models.Structures
             else if (ModeIndex == 4)
             {
                 ImageDiffInfo.Init(processInfo);
+            }
+        }
+
+        /// <summary>
+        /// 参数预览只裁切工作区域，不应用屏蔽区，也不修改运行时区域和坐标。
+        /// 当前图像没有有效交集时返回未初始化对象，参数窗口仍可打开。
+        /// </summary>
+        public HObject GetConfigurationImage(HObject sourceImage) => GetConfigurationImage(sourceImage, out _);
+
+        internal HObject GetConfigurationImage(HObject sourceImage,
+            out (int Row, int Column, int Width, int Height) previewSource)
+        {
+            previewSource = default;
+            if (sourceImage == null || !sourceImage.IsInitialized()
+                || RegionRois == null || RegionRois.Count == 0)
+                return new HObject();
+
+            HOperatorSet.CountObj(sourceImage, out HTuple imageCount);
+            using (imageCount)
+            {
+                if (imageCount.I != 1)
+                    return new HObject();
+            }
+
+            using var workRegion = UnionRegion(RegionRois.ToList());
+            HOperatorSet.GetDomain(sourceImage, out HObject domain);
+            using (domain)
+            {
+                HOperatorSet.Intersection(workRegion, domain, out HObject workInImage);
+                using (workInImage)
+                {
+                    HOperatorSet.AreaCenter(workInImage, out HTuple area, out HTuple row, out HTuple col);
+                    using (area)
+                    using (row)
+                    using (col)
+                    {
+                        // IsInitialized 不代表区域有像素；空交集不能传给 CropDomain。
+                        if (area.Length == 0)
+                            return new HObject();
+                        using HTuple totalArea = area.TupleSum();
+                        if (totalArea.D <= 0)
+                            return new HObject();
+                    }
+
+                    // The preview origin is the top-left of the domain actually passed to CropDomain.
+                    HOperatorSet.SmallestRectangle1(workInImage, out HTuple firstRow, out HTuple firstCol,
+                        out HTuple lastRow, out HTuple lastCol);
+                    using (firstRow) using (firstCol) using (lastRow) using (lastCol)
+                    {
+                        HOperatorSet.GetImageSize(sourceImage, out HTuple width, out HTuple height);
+                        using (width) using (height)
+                            previewSource = (firstRow.I, firstCol.I, width.I, height.I);
+                    }
+
+                    HOperatorSet.ReduceDomain(sourceImage, workInImage, out HObject reducedImage);
+                    using (reducedImage)
+                    {
+                        HOperatorSet.CropDomain(reducedImage, out HObject preview);
+                        return preview;
+                    }
+                }
             }
         }
 
@@ -307,10 +362,108 @@ namespace MyVision.Models.Structures
 
             HOperatorSet.CropPart(Image, out HObject cropped, row1, col1, width, height);
             HOperatorSet.MoveRegion(FinalRegion, out HObject maskInCrop, -row1, -col1);
+            HOperatorSet.GenRectangle1(out HObject cropRect, 0, 0, height - 1, width - 1);
+            HOperatorSet.Difference(cropRect, maskInCrop, out HObject invalid);
+            cropRect.Dispose();
+            HOperatorSet.AreaCenter(invalid, out HTuple invalidArea, out _, out _);
+            if (invalidArea.Length > 0 && invalidArea.D > 0)
+            {
+                PaintFill(cropped, invalid, out HObject painted);
+                cropped.Dispose();
+                cropped = painted;
+            }
+            invalid.Dispose();
             HOperatorSet.ReduceDomain(cropped, maskInCrop, out HObject imagePart);
             cropped.Dispose();
             maskInCrop.Dispose();
             return imagePart;
+        }
+
+        /// <summary>
+        /// 从本次运行的原图裁切 NG 小图；灰色填充仅作用于保存图，不改变检测图或区域状态。
+        /// </summary>
+        public HObject GetNgImagePart(HObject sourceImage, bool fillMaskGray)
+        {
+            if (sourceImage == null || !sourceImage.IsInitialized())
+                throw new InvalidOperationException("NG裁剪图的原图无效。");
+
+            using var workRegion = UnionRegion(RegionRois.ToList());
+            HOperatorSet.GetDomain(sourceImage, out HObject domain);
+            using (domain)
+            {
+                HOperatorSet.Intersection(workRegion, domain, out HObject workInImage);
+                using (workInImage)
+                {
+                    HOperatorSet.SmallestRectangle1(workInImage, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
+                    using (row1)
+                    using (col1)
+                    using (row2)
+                    using (col2)
+                    {
+                        if (row1.Length == 0 || col1.Length == 0 || row2.Length == 0 || col2.Length == 0)
+                            throw new InvalidOperationException("NG工作区域不在图像内。");
+
+                        int width = col2.I - col1.I + 1;
+                        int height = row2.I - row1.I + 1;
+                        if (width <= 0 || height <= 0)
+                            throw new InvalidOperationException("NG工作区域尺寸无效。");
+
+                        HOperatorSet.CropPart(sourceImage, out HObject cropped, row1, col1, width, height);
+                        if (!fillMaskGray || ReduceRois == null || ReduceRois.Count == 0)
+                            return cropped;
+
+                        try
+                        {
+                            // 屏蔽坐标本来就在工作区域裁切图内，保存时无需平移。
+                            using var reduce = UnionRegion(ReduceRois.ToList());
+                            PaintFill(cropped, reduce, out HObject painted);
+                            return painted;
+                        }
+                        finally
+                        {
+                            cropped.Dispose();
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 区域参数窗口里的图已经是工作区域裁切图，把屏蔽区涂掉后再给工具用。
+        /// </summary>
+        public HObject ApplyReduceOnCroppedImage(HObject crop)
+        {
+            if (crop == null || !crop.IsInitialized())
+            {
+                HOperatorSet.GenEmptyObj(out HObject empty);
+                return empty;
+            }
+            HOperatorSet.CopyImage(crop, out HObject copy);
+            if (ReduceRois == null || ReduceRois.Count == 0)
+                return copy;
+
+            HObject reduce = UnionRegion(ReduceRois.ToList());
+            HOperatorSet.AreaCenter(reduce, out HTuple area, out _, out _);
+            if (area.Length == 0 || area.D < 1)
+            {
+                reduce.Dispose();
+                return copy;
+            }
+
+            PaintFill(copy, reduce, out HObject painted);
+            copy.Dispose();
+            reduce.Dispose();
+            HOperatorSet.FullDomain(painted, out HObject search);
+            painted.Dispose();
+            return search;
+        }
+
+        static void PaintFill(HObject image, HObject region, out HObject painted)
+        {
+            HOperatorSet.CountChannels(image, out HTuple channels);
+            using (channels)
+            using (var gray = new HTuple(Enumerable.Repeat(114, Math.Max(1, channels.I)).ToArray()))
+                HOperatorSet.PaintRegion(region, image, out painted, gray, "fill");
         }
 
         //保存图片，命名格式：{SaveFilePath}/{yyyyMMdd}/{imageID}/{imageID}_{序号}.{ext}
@@ -383,6 +536,8 @@ namespace MyVision.Models.Structures
 
         public HObject UnionRegion(List<RoiInfo> rois)
         {
+            HObject[] regions = new HObject[rois.Count];
+            HObject regUnion = null;
             try
             {
                 if(rois.Count == 0)
@@ -390,9 +545,13 @@ namespace MyVision.Models.Structures
                     HOperatorSet.GenEmptyObj(out HObject emptyRegion);
                     return emptyRegion;
                 }
-                HObject[] regions = new HObject[rois.Count];
                 for (int i=0;i<rois.Count;i++)
                 {
+                    if (rois[i].HasPaintedRegion)
+                    {
+                        regions[i] = rois[i].CreatePaintedRegion();
+                        continue;
+                    }
                     switch (rois[i].RoiType)
                     {
                         case HDrawingObjectType.RECTANGLE1:
@@ -416,17 +575,29 @@ namespace MyVision.Models.Structures
                             break;
                     }
                 }
-                var regUnion = regions[0];
+                regUnion = regions[0];
+                regions[0] = null;
                 for (int i = 1; i < regions.Length; i++)
                 {
-                    HOperatorSet.Union2(regUnion, regions[i], out regUnion);
+                    HOperatorSet.Union2(regUnion, regions[i], out HObject combined);
+                    regUnion.Dispose();
+                    regUnion = combined;
                     regions[i].Dispose();
+                    regions[i] = null;
                 }
-                return regUnion;
+                HObject result = regUnion;
+                regUnion = null;
+                return result;
             }
             catch (Exception ex)
             {
                 throw new Exception(ex.Message);
+            }
+            finally
+            {
+                regUnion?.Dispose();
+                foreach (HObject region in regions)
+                    region?.Dispose();
             }
         }
 
@@ -524,6 +695,22 @@ namespace MyVision.Models.Structures
         {
             if (DeepLearningInfo.AlgorithmIndex == 0)
             {
+                if (DeepLearningInfo.IsClassification)
+                {
+                    var input = DeepLearningInfo.HObjectToDenseTensor(imagePart);
+                    var classifications = DeepLearningInfo.yolo.Predict(input, Array.Empty<float>());
+                    foreach (var classification in classifications)
+                    {
+                        var result = classification.basic;
+                        result.X1 = X1;
+                        result.Y1 = Y1;
+                        result.X2 = X2;
+                        result.Y2 = Y2;
+                        classification.basic = result;
+                    }
+                    return classifications;
+                }
+
                 var rois = DeepLearningInfo.InferRois?.Where(r => r.IsValid()).OrderBy(r => r.Index).ToList();
                 if (rois != null && rois.Count > 0)
                     return RunYoloInferRois(imagePart, pixelResolution);
@@ -532,7 +719,7 @@ namespace MyVision.Models.Structures
                 var datas = DeepLearningInfo.yolo.Predict(
                     tensor, DeepLearningInfo.LabelInfoList.Select(l => l.Confidence).ToArray(), DeepLearningInfo.IOU);
                 Restore(ref datas);
-                DeepLearningInfo.Filtering(ref datas, pixelResolution);
+                DeepLearningInfo.PostprocessYolo(imagePart, ref datas, pixelResolution, X1, Y1);
                 return datas;
             }
             else
@@ -581,7 +768,7 @@ namespace MyVision.Models.Structures
                     subPart?.Dispose();
                 }
             }
-            DeepLearningInfo.Filtering(ref all, pixelResolution);
+            DeepLearningInfo.PostprocessYolo(imagePart, ref all, pixelResolution, X1, Y1);
             return all;
         }
 
@@ -667,7 +854,19 @@ namespace MyVision.Models.Structures
         }
         public TemplateMatchResult RunTemplateMatching(HObject image)
         {
-            return TemplateMatchingInfo.Find(image);
+            if (image == null || !image.IsInitialized())
+                return TemplateMatchingInfo.Find(image);
+
+            // 屏蔽区已涂掉；补全 domain，避免带洞的搜索区导致形状匹配找不到。
+            HOperatorSet.FullDomain(image, out HObject search);
+            try
+            {
+                return TemplateMatchingInfo.Find(search);
+            }
+            finally
+            {
+                search.Dispose();
+            }
         }
 
         public (bool, HObject, HObject, HObject) RunHdevProcedure(HObject imagePart)
@@ -685,11 +884,12 @@ namespace MyVision.Models.Structures
             try
             {
                 HOperatorSet.GenEmptyObj(out HObject empty);
-                if (ImageDiffInfo.TemplateImage == null || !ImageDiffInfo.TemplateImage.IsInitialized())
+                HObject templateSource = ImageDiffInfo.TemplateImage;
+                if (templateSource == null || !templateSource.IsInitialized())
                     return (false, empty);
 
-                templatePart = GetImagePart(ImageDiffInfo.TemplateImage);
-                var (result, red) = ImageDiffInfo.RunImageDiff(templatePart, imagePart);
+                templatePart = GetImagePart(templateSource);
+                var (result, red) = ImageDiffInfo.RunImageDiff(templatePart, imagePart, templateSource, Y1, X1);
                 if (red != null && red.IsInitialized())
                 {
                     HOperatorSet.CountObj(red, out HTuple number);
@@ -742,6 +942,24 @@ namespace MyVision.Models.Structures
             set { SetProperty(ref roiData, value); }
         }
 
+        private RegionRunInfo paintedRegion;
+        /// <summary>
+        /// 涂抹屏蔽区的像素游程，使用工作区域裁切图内的坐标；保留孔洞和断开的区域。
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public RegionRunInfo PaintedRegion
+        {
+            get { return paintedRegion; }
+            set
+            {
+                if (SetProperty(ref paintedRegion, value))
+                    RaisePropertyChanged(nameof(HasPaintedRegion));
+            }
+        }
+
+        [JsonIgnore]
+        public bool HasPaintedRegion => PaintedRegion != null;
+
         [JsonIgnore]
         public HDrawingObject DrawingObject = null;
         public RoiInfo() { }
@@ -756,6 +974,65 @@ namespace MyVision.Models.Structures
             RoiType = roiType;
             RoiData = roiData;
             DrawingObject=hDrawingObject;
+        }
+
+        public static RoiInfo FromPaintedRegion(HObject region)
+        {
+            var roiInfo = new RoiInfo { IsReduce = true, PaintedRegion = new RegionRunInfo() };
+            if (region == null || !region.IsInitialized())
+                return roiInfo;
+
+            HOperatorSet.CountObj(region, out HTuple count);
+            using (count)
+            {
+                if (count.I == 0)
+                    return roiInfo;
+            }
+
+            HOperatorSet.Union1(region, out HObject normalized);
+            using (normalized)
+            {
+                HOperatorSet.GetRegionRuns(normalized, out HTuple rows, out HTuple columnBegin, out HTuple columnEnd);
+                using (rows)
+                using (columnBegin)
+                using (columnEnd)
+                {
+                    roiInfo.PaintedRegion = new RegionRunInfo
+                    {
+                        Rows = rows.ToLArr().Select(value => checked((int)value)).ToArray(),
+                        ColumnBegin = columnBegin.ToLArr().Select(value => checked((int)value)).ToArray(),
+                        ColumnEnd = columnEnd.ToLArr().Select(value => checked((int)value)).ToArray()
+                    };
+                }
+            }
+            return roiInfo;
+        }
+
+        public HObject CreatePaintedRegion()
+        {
+            if (!HasPaintedRegion)
+                throw new InvalidOperationException("ROI 不包含涂抹屏蔽区。");
+            var runs = PaintedRegion;
+            if (runs.Rows == null || runs.ColumnBegin == null || runs.ColumnEnd == null
+                || runs.Rows.Length != runs.ColumnBegin.Length || runs.Rows.Length != runs.ColumnEnd.Length)
+                throw new InvalidOperationException("涂抹屏蔽区的像素游程数据不完整。");
+
+            for (int i = 0; i < runs.Rows.Length; i++)
+            {
+                if (runs.ColumnBegin[i] > runs.ColumnEnd[i])
+                    throw new InvalidOperationException("涂抹屏蔽区的像素游程范围无效。");
+            }
+            if (runs.Rows.Length == 0)
+            {
+                HOperatorSet.GenEmptyRegion(out HObject empty);
+                return empty;
+            }
+
+            using HTuple rows = new HTuple(runs.Rows);
+            using HTuple columnBegin = new HTuple(runs.ColumnBegin);
+            using HTuple columnEnd = new HTuple(runs.ColumnEnd);
+            HOperatorSet.GenRegionRuns(out HObject region, rows, columnBegin, columnEnd);
+            return region;
         }
 
         public static bool TryFromDrawingObject(HDrawingObject drawingObject, out RoiInfo roiInfo)
@@ -797,6 +1074,7 @@ namespace MyVision.Models.Structures
                     data.Add(drawingObject.GetDrawingObjectParams("radius1"));
                     data.Add(drawingObject.GetDrawingObjectParams("radius2"));
                     break;
+                case "xld":
                 case "xld_contour":
                     roiType = HDrawingObjectType.XLD_CONTOUR;
                     data.AddRange(drawingObject.GetDrawingObjectParams("row").DArr);
@@ -811,6 +1089,8 @@ namespace MyVision.Models.Structures
 
         public HDrawingObject CreateDrawingObject()
         {
+            if (HasPaintedRegion)
+                throw new InvalidOperationException("涂抹屏蔽区请通过涂抹编辑器修改。");
             if (RoiData == null || RoiData.Count == 0)
                 throw new InvalidOperationException("ROI 数据为空。");
             switch (RoiType)
@@ -832,5 +1112,12 @@ namespace MyVision.Models.Structures
                     throw new InvalidOperationException("不支持的 ROI 类型。");
             }
         }
+    }
+
+    public class RegionRunInfo
+    {
+        public int[] Rows { get; set; } = Array.Empty<int>();
+        public int[] ColumnBegin { get; set; } = Array.Empty<int>();
+        public int[] ColumnEnd { get; set; } = Array.Empty<int>();
     }
 }

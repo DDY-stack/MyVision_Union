@@ -12,7 +12,7 @@ namespace MyVision.ViewModels
 {
     public class MainWindowViewModel : BindableBase
     {
-        private string _title = "MyVision V0.6.9";
+        private string _title = "MyVision V0.9.0";
         public string Title
         {
             get { return _title; }

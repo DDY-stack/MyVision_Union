@@ -1,6 +1,5 @@
 ﻿using MyLibrary0;
 using MyVision.Models.CommunicationClasses;
-using MyVision.Models.GlobalPersonalized;
 using Prism.Mvvm;
 using System;
 using System.Collections.Concurrent;
@@ -27,7 +26,23 @@ namespace MyVision.Models
         public ProInfo proInfo
         {
             get { return _proInfo; }
-            set { SetProperty(ref _proInfo, value); }
+            set
+            {
+                if (ReferenceEquals(_proInfo, value))
+                    return;
+                if (_proInfo?.LocalizationCellInfos != null)
+                {
+                    foreach (var cell in _proInfo.LocalizationCellInfos)
+                    {
+                        if (cell?.HalconWindowInfo?.Regions == null)
+                            continue;
+                        foreach (var region in cell.HalconWindowInfo.Regions)
+                            region?.ImageDiffInfo?.ClearCache();
+                    }
+                }
+                SetProperty(ref _proInfo, value);
+                LightService.ApplyProject(value);
+            }
         }
 
 
@@ -62,7 +77,6 @@ namespace MyVision.Models
         public List<string[]> ColorCombination=new List<string[]>();
 
         #region 个性化全局变量
-        public GlobalCYsteel globalCYsteel = new GlobalCYsteel();
         public TxTCPQueueManager queueManager = new TxTCPQueueManager();
         #endregion
 
@@ -79,6 +93,7 @@ namespace MyVision.Models
             }
             // 背景、文字、强调、控件底、控件字
             ColorCombination.Add(new string[] { "#C4C4C4", "#1A1A1A", "#163A5F", "#AFAFAF", "#1A1A1A" });//灰白
+            ColorCombination.Add(new string[] { "#F0F0F0", "#1A1A1A", "#163A5F", "#E1E1E1", "#1A1A1A" });//白色
             ColorCombination.Add(new string[] { "#080736", "#FFFF00", "White", "#FFFF00", "#080736" });//深蓝
             ColorCombination.Add(new string[] { "#20C997", "#F8FAFC", "#00EFFF", "#F8FAFC", "#20C997" });//青
             ApplyTheme();
@@ -99,6 +114,20 @@ namespace MyVision.Models
                 sysInfo.ControlColor = c[3];
             if (c.Length > 4)
                 sysInfo.ControlForeground = c[4];
+            sysInfo.SurfaceColor = LightenHex(c[0], 0.14);
+        }
+
+        static string LightenHex(string hex, double amount)
+        {
+            if (string.IsNullOrWhiteSpace(hex) || hex[0] != '#' || hex.Length < 7)
+                return hex;
+            byte r = Convert.ToByte(hex.Substring(1, 2), 16);
+            byte g = Convert.ToByte(hex.Substring(3, 2), 16);
+            byte b = Convert.ToByte(hex.Substring(5, 2), 16);
+            r = (byte)Math.Clamp((int)(r + (255 - r) * amount), 0, 255);
+            g = (byte)Math.Clamp((int)(g + (255 - g) * amount), 0, 255);
+            b = (byte)Math.Clamp((int)(b + (255 - b) * amount), 0, 255);
+            return $"#{r:X2}{g:X2}{b:X2}";
         }
 
         public bool LoadProject(string ProjectName)

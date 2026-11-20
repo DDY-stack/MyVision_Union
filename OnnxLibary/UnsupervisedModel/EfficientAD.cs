@@ -8,7 +8,7 @@ using System.Text.Json.Serialization;
 
 namespace UnsupervisedModel
 {
-    public class EfficientAD : IOnnxBase
+    public class EfficientAD : IOnnxBase, IDisposable
     {
         [JsonIgnore]
         private InferenceSession? inferenceSession;
@@ -44,6 +44,12 @@ namespace UnsupervisedModel
             // 导出 ONNX 常已含 ImageNet 归一化；默认只 /255
             Standardization = false;
             return true;
+        }
+
+        public void Dispose()
+        {
+            inferenceSession?.Dispose();
+            inferenceSession = null;
         }
 
         public List<OnnxResult> Predict(DenseTensor<float> ImageTensor, int Processor, int IntraOpNumThreads)

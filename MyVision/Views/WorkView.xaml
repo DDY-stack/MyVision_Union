@@ -10,22 +10,56 @@
              xmlns:mat="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:md="clr-namespace:MyVision.Models"
              d:DesignHeight="900" d:DesignWidth="1200" mc:Ignorable="d" >
+    <UserControl.Resources>
+        <Style x:Key="LeftToolRadio" TargetType="RadioButton">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Margin" Value="0,3"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" CornerRadius="4" Background="Transparent"
+                                BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush"
+                                        Value="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </UserControl.Resources>
     <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="auto"></ColumnDefinition>
-            <ColumnDefinition />
-            <ColumnDefinition Width="22"/>
-        </Grid.ColumnDefinitions>
-        <Border CornerRadius="2" BorderThickness="1" BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Border Grid.Row="0" CornerRadius="2" BorderThickness="1" Padding="6,4"
+                BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
             <Grid>
-                <StackPanel>
-                    <hc:LoadingCircle Margin="20,10" Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Visibility="{Binding IsLoading}"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <hc:ComboBox ItemsSource="{Binding ProjectList, Source={x:Static md:GlobalData.Instance}}"
                                  SelectedIndex="{Binding ProjectIndex}" IsEnabled="{Binding IsChangeable}"
-                                 Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"  
+                                 Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
                                  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                                 hc:TitleElement.Title="选择项目" hc:TitleElement.TitlePlacement="Top"
-                                 hc:TitleElement.HorizontalAlignment="Center" Width="100" Margin="5,0,5,20">
+                                 hc:TitleElement.Title="项目：" hc:TitleElement.TitlePlacement="Left"
+                                 hc:TitleElement.TitleWidth="50" Width="200" Height="30" Margin="5,0">
                         <i:Interaction.Triggers>
                             <i:EventTrigger EventName="SelectionChanged">
                                 <prism:InvokeCommandAction  Command="{Binding LoadProjectCmd}"/>
@@ -39,31 +73,129 @@
                             </Style>
                         </hc:ComboBox.ItemContainerStyle>
                     </hc:ComboBox>
-                    <Button Content="新建项目" Width="100" Height="30" Margin="5,15" Command="{Binding NewProjectCmd}" IsEnabled="{Binding IsChangeable}"
-                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
-                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    <Button Content="删除项目" Width="100" Height="30" Margin="5,15" Command="{Binding DelProjectCmd}" IsEnabled="{Binding IsChangeable}"
-                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
-                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    <Button Content="添加窗口" Width="100" Height="30" Margin="5,15" Command="{Binding AddLocalizationCellCmd}" IsEnabled="{Binding IsChangeable}"
-                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
-                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    <Button Content="保存项目" Width="100" Height="30" Margin="5,15" Command="{Binding SaveCmd}" IsEnabled="{Binding IsChangeable}"
-                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
-                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    <Button Content="{Binding State}" Width="100" Height="30" Margin="5,15" Command="{Binding RunOrStopCmd}" IsEnabled="{Binding IsStartable}"
-                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
-                            Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
-                </StackPanel>
-                <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Stretch">
-                    <TextBlock  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Margin="3">
-                        <Run>Session：</Run>
-                        <Run Text="{Binding SessionsNum}"></Run>
-                    </TextBlock>
+                    <hc:LoadingCircle Width="24" Height="24" Margin="4,0,0,0" VerticalAlignment="Center"
+                                      Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                      Visibility="{Binding IsLoading}"/>
+                    <Button ToolTip="新建项目" Height="25" Width="25" Margin="5" VerticalAlignment="Center"
+                            Style="{StaticResource MaterialDesignIconButton}"
+                            Command="{Binding NewProjectCmd}" IsEnabled="{Binding IsChangeable}" 
+                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                        <mat:PackIcon Width="30" Height="20" Kind="FolderPlusOutline" />
+                    </Button>
+                    <Button ToolTip="删除项目" Height="25" Width="25" Margin="5" VerticalAlignment="Center"
+                            Style="{StaticResource MaterialDesignIconButton}"
+                            Command="{Binding DelProjectCmd}" IsEnabled="{Binding IsChangeable}" 
+                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                        <mat:PackIcon Width="20" Height="20" Kind="FolderMinusOutline" />
+                    </Button>
+                    <Button ToolTip="保存项目" Height="25" Width="25" Margin="5" VerticalAlignment="Center" 
+                            Style="{StaticResource MaterialDesignIconButton}"
+                            Command="{Binding SaveCmd}" IsEnabled="{Binding IsChangeable}" 
+                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                        <mat:PackIcon Width="20" Height="20" Kind="ContentSaveOutline" />
+                    </Button>
+                    <Border Width="1" Height="20" Background="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Margin="8,0" />
+                    <Button ToolTip="添加窗口" Height="25" Width="25" Margin="5" VerticalAlignment="Center" 
+                            Style="{StaticResource MaterialDesignIconButton}"
+                            Command="{Binding AddLocalizationCellCmd}" IsEnabled="{Binding IsChangeable}" 
+                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                        <mat:PackIcon Width="20" Height="20" Kind="ShapeSquarePlus" />
+                    </Button>
+                    <Border BorderThickness="1" CornerRadius="10" Padding="2,0"
+                            Background="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"
+                            BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Button ToolTip="开始运行" Height="25" Width="25" Margin="5" VerticalAlignment="Center"
+                                    Style="{StaticResource MaterialDesignIconButton}"
+                                    Command="{Binding StartCmd}" IsEnabled="{Binding IsChangeable}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                <mat:PackIcon Width="20" Height="20" Kind="PlayOutline" />
+                            </Button>
+                            <Button ToolTip="停止运行" Height="25" Width="25" Margin="5" VerticalAlignment="Center"
+                                    Style="{StaticResource MaterialDesignIconButton}"
+                                    Command="{Binding StopCmd}" IsEnabled="{Binding IsRunning}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                <mat:PackIcon Width="20" Height="20" Kind="CropSquare" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </Grid>
         </Border>
-        <Grid Grid.Column="1">
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="22"/>
+            </Grid.ColumnDefinitions>
+            <Grid Grid.Column="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="22"/>
+                </Grid.ColumnDefinitions>
+                <Border Padding="4,8"
+                        Visibility="{Binding IsLeftPanelExpanded, Converter={StaticResource BoolToVis}}"
+                        Background="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"
+                        BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        BorderThickness="0,0,1,0">
+                    <StackPanel>
+                        <TextBlock Text="图形" FontSize="11" HorizontalAlignment="Center"
+                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="选择">
+                                <mat:PackIcon Width="20" Height="20" Kind="CursorDefaultOutline"/>
+                            </RadioButton>
+                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="矩形">
+                                <mat:PackIcon Width="20" Height="20" Kind="RectangleOutline"/>
+                            </RadioButton>
+                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="仿射矩形">
+                                <mat:PackIcon Width="20" Height="20" Kind="VectorRectangle"/>
+                            </RadioButton>
+                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="圆形">
+                                <mat:PackIcon Width="20" Height="20" Kind="CircleOutline"/>
+                            </RadioButton>
+                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="椭圆">
+                                <mat:PackIcon Width="20" Height="20" Kind="EllipseOutline"/>
+                            </RadioButton>
+                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="多边形">
+                                <mat:PackIcon Width="20" Height="20" Kind="VectorPolygon"/>
+                            </RadioButton>
+                        </StackPanel>
+                        <Border Height="1" Margin="4,10" Background="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <TextBlock Text="工具" FontSize="11" HorizontalAlignment="Center"
+                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="图片采集">
+                                <mat:PackIcon Width="20" Height="20" Kind="ImageOutline"/>
+                            </RadioButton>
+                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="模型推理">
+                                <mat:PackIcon Width="20" Height="20" Kind="ImageFilterCenterFocusWeak"/>
+                            </RadioButton>
+                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="模板匹配">
+                                <mat:PackIcon Width="20" Height="20" Kind="ShapeOutline"/>
+                            </RadioButton>
+                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="脚本函数">
+                                <mat:PackIcon Width="20" Height="20" Kind="ScriptTextOutline"/>
+                            </RadioButton>
+                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="图像差分">
+                                <mat:PackIcon Width="20" Height="20" Kind="Compare"/>
+                            </RadioButton>
+                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="AI抓边">
+                                <mat:PackIcon Width="20" Height="20" Kind="FocusFieldHorizontal"/>
+                            </RadioButton>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Grid Grid.Column="1" Width="22"
+                      Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                    <Button VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                            Margin="0" Padding="0" MinHeight="0" Height="Auto" ToolTip="收起/展开工具栏"
+                            Content="{Binding LeftPanelToggleGlyph}" Command="{Binding ToggleLeftPanelCmd}"
+                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                </Grid>
+            </Grid>
+            <Grid Grid.Column="1">
             <ItemsControl ItemsSource="{Binding proInfo.LocalizationCellInfos, Source={x:Static md:GlobalData.Instance}}" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -109,12 +241,13 @@
                                                 Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
                                             <mat:PackIcon Width="20" Height="20" Kind="TransitConnectionVariant"/>
                                         </Button>
-                                        <!--<Button Command="{Binding DataContext.SetLightInfoCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                        <Button Command="{Binding DataContext.SetLightInfoCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
+                                                IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                                ToolTip="光源设置" Style="{StaticResource MaterialDesignIconButton}" 
+                                                ToolTip="灯光控制" Style="{StaticResource MaterialDesignIconButton}"
                                                 Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
                                             <mat:PackIcon Width="20" Height="20" Kind="lightbulbonoutline" />
-                                        </Button>-->
+                                        </Button>
                                         <!--<Button Command="{Binding DataContext.CalibrationCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
                                                 ToolTip="标定校验" Style="{StaticResource MaterialDesignIconButton}" 
@@ -208,7 +341,7 @@
         <Popup x:Name="RightPanelPopup" IsOpen="{Binding IsRightPanelExpanded}" Placement="Left"
                StaysOpen="True" AllowsTransparency="False" PopupAnimation="None"
                PlacementTarget="{Binding ElementName=RightPanelToggleHost}">
-            <Border x:Name="RightPanelOverlay" Width="340" BorderThickness="1,0,0,0" BorderBrush="Gray"
+            <Border x:Name="RightPanelOverlay" Width="680" BorderThickness="1,0,0,0" BorderBrush="Gray"
                     Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
                 <hc:TabControl VerticalAlignment="Stretch" Style="{StaticResource TabControlInLine}"
                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
@@ -249,7 +382,7 @@
                         <TextBlock Grid.Column="1" Text="信息" VerticalAlignment="Center"
                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
                     </Grid>
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer x:Name="LogScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl ItemsSource="{Binding Logs}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -291,5 +424,31 @@
                 </hc:TabControl>
             </Border>
         </Popup>
+        </Grid>
+        <Border Grid.Row="2" Height="28" Padding="12,0"
+                BorderThickness="0,1,0,0"
+                BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <!-- 后续状态、提示放左侧 -->
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <Border Padding="8,2" CornerRadius="3" VerticalAlignment="Center"
+                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                        <StackPanel Orientation="Horizontal">
+                            <mat:PackIcon Kind="LanConnect" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0"
+                                          Foreground="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <TextBlock VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                <Run Text="Session"/>
+                                <Run Text="  "/>
+                                <Run Text="{Binding SessionsNum}" FontWeight="SemiBold"/>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>

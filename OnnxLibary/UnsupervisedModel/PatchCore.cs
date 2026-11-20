@@ -8,7 +8,7 @@ using System.Text.Json.Serialization;
 
 namespace UnsupervisedModel
 {
-    public class PatchCore : IOnnxBase
+    public class PatchCore : IOnnxBase, IDisposable
     {
         [JsonIgnore]
         private InferenceSession? inferenceSession;
@@ -40,6 +40,12 @@ namespace UnsupervisedModel
             tensorW = inferenceSession.InputMetadata[inputName].Dimensions[3];
             Standardization = true;
             return true;
+        }
+
+        public void Dispose()
+        {
+            inferenceSession?.Dispose();
+            inferenceSession = null;
         }
 
         public List<OnnxResult> Predict(DenseTensor<float> ImageTensor, int Processor, int IntraOpNumThreads)

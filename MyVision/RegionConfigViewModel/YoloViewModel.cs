@@ -36,6 +36,7 @@ namespace MyVision.RegionConfigViewModel
 
         public DelegateCommand LoadModelCmd { get; set; }
         public DelegateCommand SetLabelConfigCmd { get; set; }
+        public DelegateCommand ClearExpectedClassCmd { get; }
         public DelegateCommand SaveAllInferRoisCmd { get; }
         public DelegateCommand ShowInferRoisCmd { get; }
         public DelegateCommand ClearInferRoisCmd { get; }
@@ -47,6 +48,7 @@ namespace MyVision.RegionConfigViewModel
         public YoloViewModel(IDialogService dialogService)
         {
             _dialogService = dialogService;
+            ClearExpectedClassCmd = new DelegateCommand(() => RegionInfo.DeepLearningInfo.ExpectedClassName = null);
             LoadModelCmd = new DelegateCommand(() =>
             {
                 try

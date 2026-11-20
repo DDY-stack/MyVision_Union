@@ -52,7 +52,7 @@
                                     <MenuItem Header="绘制圆形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_c"></MenuItem>
                                     <MenuItem Header="绘制椭圆" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_e"></MenuItem>
                                     <MenuItem Header="绘制多边形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_x"></MenuItem>
-                                    <MenuItem Header="显示屏蔽区域" Command="{Binding DrawReduceRegionCmd}" CommandParameter="_x"></MenuItem>
+                                    <MenuItem Header="修改屏蔽区域" Command="{Binding HalconWindowInfo.DrawReduceRegionCmd}"></MenuItem>
                                 </MenuItem>
                                 <MenuItem Header="保存">
                                     <MenuItem Header="保存图片" Command="{Binding HalconWindowInfo.SaveImgCmd}"></MenuItem>

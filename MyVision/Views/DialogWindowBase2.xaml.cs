@@ -1,27 +1,20 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using Prism.Services.Dialogs;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 
 namespace MyVision.Views
 {
-    /// <summary>
-    /// DialogWindowBase2.xaml 的交互逻辑
-    /// </summary>
-    public partial class DialogWindowBase2 : Window
+    public partial class DialogWindowBase2 : Window, IDialogWindow
     {
+        public IDialogResult Result { get; set; }
+
         public DialogWindowBase2()
         {
             InitializeComponent();
+            Closing += (_, e) =>
+            {
+                e.Cancel = true;
+                Hide();
+            };
         }
     }
 }

@@ -1,7 +1,8 @@
-using HalconDotNet;
+﻿using HalconDotNet;
 using HslCommunication.Profinet.OpenProtocol;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
+using MyVision.Models.Tools;
 using MyVision.Views;
 using OnnxLibary;
 using OnnxLibary.Yolo;
@@ -28,26 +29,6 @@ namespace MyVision.Models.Structures
         private static readonly float[] ImageNetMean = { 0.485f, 0.456f, 0.406f };
         private static readonly float[] ImageNetStd = { 0.229f, 0.224f, 0.225f };
 
-        private bool isSelected = false;
-        /// <summary>
-        /// 是否选中（全局模型用）
-        /// </summary>
-        public bool IsSelected
-        {
-            get { return isSelected; }
-            set { SetProperty(ref isSelected, value); }
-        }
-
-        private string timestamp = "";
-        /// <summary>
-        /// 唯一标识符（时间戳，全局模型用）
-        /// </summary>
-        public string Timestamp
-        {
-            get { return timestamp; }
-            set { SetProperty(ref timestamp, value); }
-        }
-
         private string modelPath = "";
         /// <summary>
         /// 模型路径
@@ -56,6 +37,14 @@ namespace MyVision.Models.Structures
         {
             get { return modelPath; }
             set { SetProperty(ref modelPath, value); }
+        }
+
+        private bool isEncryptedModel;
+        /// <summary>HRNet 抓边模型是否使用加密格式。</summary>
+        public bool IsEncryptedModel
+        {
+            get => isEncryptedModel;
+            set => SetProperty(ref isEncryptedModel, value);
         }
 
         private string modelName = "";
@@ -70,7 +59,7 @@ namespace MyVision.Models.Structures
 
         private ModelTask modelTask = ModelTask.detect;
         /// <summary>
-        /// 模型类型(detect/segment)
+        /// 模型类型(detect/segment/classify)
         /// </summary>
         public ModelTask ModelTask
         {
@@ -135,7 +124,7 @@ namespace MyVision.Models.Structures
         public int AlgorithmIndex
         {
             get { return algorithmIndex; }
-            set { SetProperty(ref algorithmIndex, value); }
+            set { SetProperty(ref algorithmIndex, value, () => RaisePropertyChanged(nameof(IsClassification))); }
         }
 
         public bool IsGrabEdgeAlgorithm => AlgorithmIndex == 3 || AlgorithmIndex == 4;
@@ -148,6 +137,101 @@ namespace MyVision.Models.Structures
         {
             get { return iou; }
             set { SetProperty(ref iou, value); }
+        }
+
+        private string expectedClassName;
+        /// <summary>分类模型期望输出的类别。为空时只显示分类结果。</summary>
+        public string ExpectedClassName
+        {
+            get => expectedClassName;
+            set => SetProperty(ref expectedClassName, value);
+        }
+
+        [JsonIgnore]
+        public bool IsClassification => AlgorithmIndex == 0 && yolo is YoloClassify;
+
+        private bool isBeautyNeedlePatch;
+        /// <summary>启用美容针贴的断针长度后处理；旧配置默认关闭。</summary>
+        public bool IsBeautyNeedlePatch
+        {
+            get => isBeautyNeedlePatch;
+            set => SetProperty(ref isBeautyNeedlePatch, value);
+        }
+
+        private int beautyNeedleLabelIndex;
+        /// <summary>需要测量的模型类别序号，从0开始。</summary>
+        public int BeautyNeedleLabelIndex
+        {
+            get => beautyNeedleLabelIndex;
+            set
+            {
+                if (value < 0) throw new ArgumentOutOfRangeException(nameof(value), "美容针瑕疵序号不能小于0。");
+                SetProperty(ref beautyNeedleLabelIndex, value);
+            }
+        }
+
+        private double beautyNeedleLengthThreshold;
+        /// <summary>轴向断针长度NG阈值（mm），大于等于此值判NG。</summary>
+        public double BeautyNeedleLengthThreshold
+        {
+            get => beautyNeedleLengthThreshold;
+            set
+            {
+                if (!double.IsFinite(value) || value < 0)
+                    throw new ArgumentOutOfRangeException(nameof(value), "断针长度阈值必须是大于等于0的有限数值。");
+                SetProperty(ref beautyNeedleLengthThreshold, value);
+            }
+        }
+
+        private double beautyNeedleDirectionAngle = NeedleGeometryConstraints.DefaultDirectionDegrees;
+        /// <summary>固定针尖方向角：图像向右0°、向下90°、向上为负。</summary>
+        public double BeautyNeedleDirectionAngle
+        {
+            get => beautyNeedleDirectionAngle;
+            set
+            {
+                ValidateNeedleAngle(value, -180, 180, "固定方向角");
+                SetProperty(ref beautyNeedleDirectionAngle, value);
+            }
+        }
+
+        private double beautyNeedleAxisTolerance = NeedleGeometryConstraints.DefaultAxisToleranceDegrees;
+        public double BeautyNeedleAxisTolerance
+        {
+            get => beautyNeedleAxisTolerance;
+            set
+            {
+                ValidateNeedleAngle(value, 0, 45, "中心线角度容差");
+                SetProperty(ref beautyNeedleAxisTolerance, value);
+            }
+        }
+
+        private double beautyNeedleTipAngle = NeedleGeometryConstraints.DefaultTipAngleDegrees;
+        public double BeautyNeedleTipAngle
+        {
+            get => beautyNeedleTipAngle;
+            set
+            {
+                ValidateNeedleAngle(value, 10, 150, "针尖夹角");
+                SetProperty(ref beautyNeedleTipAngle, value);
+            }
+        }
+
+        private double beautyNeedleTipAngleTolerance = NeedleGeometryConstraints.DefaultTipAngleToleranceDegrees;
+        public double BeautyNeedleTipAngleTolerance
+        {
+            get => beautyNeedleTipAngleTolerance;
+            set
+            {
+                ValidateNeedleAngle(value, 0, 45, "夹角容差");
+                SetProperty(ref beautyNeedleTipAngleTolerance, value);
+            }
+        }
+
+        static void ValidateNeedleAngle(double value, double minimum, double maximum, string name)
+        {
+            if (!double.IsFinite(value) || value < minimum || value > maximum)
+                throw new ArgumentOutOfRangeException(nameof(value), $"{name}必须在{minimum}°至{maximum}°之间。");
         }
         private ObservableCollection<LabelInfo> labelInfoList = new ObservableCollection<LabelInfo>();
         /// <summary>
@@ -202,6 +286,8 @@ namespace MyVision.Models.Structures
                     OnnxModel = new VitPose();
                 else if (AlgorithmIndex == 4 && onnxModel is not HrnetCurveHeatmap)
                     OnnxModel = new HrnetCurveHeatmap();
+                if (onnxModel is HrnetCurveHeatmap hrnet)
+                    hrnet.IsEncryptedModel = IsEncryptedModel;
                 if (onnxModel != null && !string.IsNullOrWhiteSpace(ModelPath))
                     onnxModel.LoadModel(ModelPath, Processor, IntraOpNumThreads);
                 if (LabelInfoList.Count == 0)
@@ -217,60 +303,68 @@ namespace MyVision.Models.Structures
         {
             using SessionOptions options = OnnxSessionOptions.Create(Processor, IntraOpNumThreads, IsTensorRT);
             var inference = new InferenceSession(modelPath, options);
-            if (inference.ModelMetadata.CustomMetadataMap.ContainsKey("task"))
+            var loadedTask = ModelTask;
+            var loadedVersion = Version;
+            IYoloBase loadedModel;
+            try
             {
-                ModelTask = (ModelTask)Enum.Parse(typeof(ModelTask), inference.ModelMetadata.CustomMetadataMap["task"], true);
-            }
-            if (inference.ModelMetadata.CustomMetadataMap.ContainsKey("version"))
-            {
-                var match = Regex.Match(inference.ModelMetadata.CustomMetadataMap["description"], @"YOLO(\d+)", RegexOptions.IgnoreCase);
-                var ver = inference.ModelMetadata.CustomMetadataMap["description"].Substring(16, 2);
-                if(ver == "v8" || ver == "11")
-                    Version = "yolov8|yolov11";
-                else if (match.Groups[1].Value == "26")
-                    if(inference.ModelMetadata.CustomMetadataMap["end2end"] == "True")
-                        Version = "yolo26";
-                    else
-                        Version = "yolov8|yolov11";
-            }
-            switch (ModelTask)
-            {
-                case ModelTask.detect:
-                    yolo = new YoloDetect(inference, Version);
-                    break;
-                case ModelTask.segment:
-                    yolo = new YoloSegment(inference, Version);
-                    break;
-                default:
-                    return false;
-            }
-            ModelPath = modelPath;
-            ModelName = Path.GetFileName(modelPath);
-            if (yolo.labels.Count() == LabelInfoList.Count())
-            {
-                for (int i = 0; i < yolo.labels.Count(); i++)
+                var metadata = inference.ModelMetadata.CustomMetadataMap;
+                if (metadata.TryGetValue("task", out var task))
+                    loadedTask = Enum.Parse<ModelTask>(task, ignoreCase: true);
+
+                if (loadedTask != ModelTask.classify && metadata.ContainsKey("version")
+                    && metadata.TryGetValue("description", out var description))
                 {
-                    if (LabelInfoList[i].Name != yolo.labels[i])
+                    var match = Regex.Match(description, @"YOLO(?:v)?(\d+)", RegexOptions.IgnoreCase);
+                    if (match.Groups[1].Value is "8" or "11" or "26")
                     {
-                        LabelInfoList[i] = new LabelInfo(yolo.labels[i]);
+                        bool endToEndYolo26 = match.Groups[1].Value == "26"
+                            && metadata.TryGetValue("end2end", out var endToEnd)
+                            && bool.TryParse(endToEnd, out bool enabled) && enabled;
+                        loadedVersion = endToEndYolo26 ? "yolo26" : "yolov8|yolov11";
                     }
                 }
-                if (LabelInfoList.Count == 0)
+
+                loadedModel = loadedTask switch
                 {
-                    for (int i = 0; i < yolo.labels.Count(); i++)
-                    {
-                        LabelInfoList.Add(new LabelInfo(yolo.labels[i]));
-                    }
+                    ModelTask.detect => new YoloDetect(inference, loadedVersion),
+                    ModelTask.segment => new YoloSegment(inference, loadedVersion),
+                    ModelTask.classify => new YoloClassify(inference, loadedVersion),
+                    _ => throw new InvalidDataException("不支持的 YOLO 模型任务。")
+                };
+            }
+            catch
+            {
+                inference.Dispose();
+                throw;
+            }
+
+            string previousExpectedClass = ExpectedClassName;
+            yolo = loadedModel;
+            ModelTask = loadedTask;
+            Version = loadedVersion;
+            ModelPath = modelPath;
+            ModelName = Path.GetFileName(modelPath);
+            LabelInfoList ??= new ObservableCollection<LabelInfo>();
+            var names = loadedModel.labels;
+            if (names.Length == LabelInfoList.Count)
+            {
+                for (int i = 0; i < names.Length; i++)
+                {
+                    if (LabelInfoList[i].Name != names[i])
+                        LabelInfoList[i] = new LabelInfo(names[i]);
                 }
             }
             else
             {
                 LabelInfoList.Clear();
-                for (int i = 0; i < yolo.labels.Count(); i++)
-                {
-                    LabelInfoList.Add(new LabelInfo(yolo.labels[i]));
-                }
+                foreach (string name in names)
+                    LabelInfoList.Add(new LabelInfo(name));
             }
+
+            if (loadedTask == ModelTask.classify)
+                ExpectedClassName = Array.IndexOf(names, previousExpectedClass) >= 0 ? previousExpectedClass : null;
+            RaisePropertyChanged(nameof(IsClassification));
             return true;
         }
 
@@ -349,6 +443,9 @@ namespace MyVision.Models.Structures
         /// <returns>返回 NCHW 格式的 DenseTensor</returns>
         public DenseTensor<float> HObjectToDenseTensor(HObject hImage)
         {
+            if (AlgorithmIndex == 0 && yolo is YoloClassify classifier)
+                return ClassificationImageToTensor(hImage, classifier.tensorW, classifier.tensorH);
+
             if (onnxModel is VitPose vitPose)
             {
                 using var bgr = HObjectToBgrMat(hImage);
@@ -506,6 +603,141 @@ namespace MyVision.Models.Structures
             }
         }
 
+        private static DenseTensor<float> ClassificationImageToTensor(HObject image, int tensorW, int tensorH)
+        {
+            HOperatorSet.GetImageSize(image, out HTuple width, out HTuple height);
+            using var imageWidth = width;
+            using var imageHeight = height;
+            HOperatorSet.CountChannels(image, out HTuple channelCount);
+            using var channels = channelCount;
+            if (channels.I is not (1 or 3))
+                throw new InvalidDataException("YOLO 分类模型需要灰度或 RGB 图像。");
+
+            HOperatorSet.GetImageType(image, out HTuple pixelType);
+            using var type = pixelType;
+            if (type.S is not ("byte" or "real"))
+                throw new InvalidDataException("YOLO 分类模型需要 byte 或 real 类型的图像。");
+
+            int sourceW = imageWidth.I;
+            int sourceH = imageHeight.I;
+            int scaledW = tensorW;
+            int scaledH = tensorH;
+            // 方形输入按短边等比缩放并居中裁剪，矩形输入缩放到模型尺寸。
+            if (tensorW == tensorH)
+            {
+                int shortEdge = Math.Min(sourceW, sourceH);
+                scaledW = checked((int)((long)sourceW * tensorW / shortEdge));
+                scaledH = checked((int)((long)sourceH * tensorH / shortEdge));
+            }
+
+            using HObject filledImage = FillClassificationDomain(image, sourceW, sourceH, channels.I, type.S);
+            HObject modelImage = filledImage ?? image;
+            HObject resized = null;
+            HObject cropped = null;
+            try
+            {
+                if (scaledW != sourceW || scaledH != sourceH)
+                {
+                    if (type.S == "byte")
+                    {
+                        var resampler = new ClassificationImageResampler(sourceW, sourceH, scaledW, scaledH, tensorW, tensorH);
+                        return ReadClassificationTensor(modelImage, tensorW, tensorH, channels.I, type.S, resampler);
+                    }
+
+                    string interpolation = scaledW < sourceW || scaledH < sourceH ? "weighted" : "bilinear";
+                    HOperatorSet.ZoomImageSize(modelImage, out resized, scaledW, scaledH, interpolation);
+                    modelImage = resized;
+                }
+
+                if (scaledW != tensorW || scaledH != tensorH)
+                {
+                    int top = (int)Math.Round((scaledH - tensorH) / 2.0);
+                    int left = (int)Math.Round((scaledW - tensorW) / 2.0);
+                    HOperatorSet.CropPart(modelImage, out cropped, top, left, tensorW, tensorH);
+                    modelImage = cropped;
+                }
+
+                return ReadClassificationTensor(modelImage, tensorW, tensorH, channels.I, type.S);
+            }
+            finally
+            {
+                cropped?.Dispose();
+                resized?.Dispose();
+            }
+        }
+
+        private static HObject FillClassificationDomain(HObject image, int width, int height, int channels, string type)
+        {
+            HOperatorSet.GetDomain(image, out HObject imageDomain);
+            using var domain = imageDomain;
+            HOperatorSet.AreaCenter(domain, out HTuple area, out HTuple row, out HTuple column);
+            using var domainArea = area;
+            using var centerRow = row;
+            using var centerColumn = column;
+            if (domainArea.Length == 1 && domainArea.D == (long)width * height)
+                return null;
+
+            // 缩放会读取整个图像矩阵，将 ROI 外和屏蔽区填成中性灰。
+            HOperatorSet.AccessChannel(image, out HObject firstChannel, 1);
+            using var channel = firstChannel;
+            HOperatorSet.GenImageProto(channel, out HObject grayBackground, type == "real" ? 114.0 / 255.0 : 114.0);
+            using var gray = grayBackground;
+            if (channels == 1)
+            {
+                HOperatorSet.PaintGray(image, gray, out HObject filledGray);
+                return filledGray;
+            }
+
+            HOperatorSet.Compose3(gray, gray, gray, out HObject rgbBackground);
+            using var rgb = rgbBackground;
+            HOperatorSet.PaintGray(image, rgb, out HObject filledRgb);
+            return filledRgb;
+        }
+
+        private static unsafe DenseTensor<float> ReadClassificationTensor(HObject image, int tensorW, int tensorH,
+            int channels, string pixelType, ClassificationImageResampler resampler = null)
+        {
+            int planeSize = checked(tensorW * tensorH);
+            var tensor = new float[checked(3 * planeSize)];
+            for (int c = 0; c < channels; c++)
+            {
+                HOperatorSet.AccessChannel(image, out HObject channelImage, c + 1);
+                using var channel = channelImage;
+                HOperatorSet.GetImagePointer1(channel, out HTuple pointer, out HTuple type, out HTuple width, out HTuple height);
+                using var pixelPointer = pointer;
+                using var channelType = type;
+                using var channelWidth = width;
+                using var channelHeight = height;
+                if (channelType.S != pixelType)
+                    throw new InvalidDataException("YOLO 分类模型需要图像的各通道使用相同像素类型。");
+
+                var destination = tensor.AsSpan(c * planeSize, planeSize);
+                if (resampler != null)
+                {
+                    var source = new ReadOnlySpan<byte>((void*)pixelPointer.IP, checked(channelWidth.I * channelHeight.I));
+                    resampler.ResizeChannel(source, destination);
+                }
+                else if (pixelType == "byte")
+                {
+                    var source = new ReadOnlySpan<byte>((void*)pixelPointer.IP, planeSize);
+                    for (int i = 0; i < planeSize; i++)
+                        destination[i] = source[i] / 255f;
+                }
+                else
+                {
+                    var source = new ReadOnlySpan<float>((void*)pixelPointer.IP, planeSize);
+                    source.CopyTo(destination);
+                }
+            }
+
+            if (channels == 1)
+            {
+                Array.Copy(tensor, 0, tensor, planeSize, planeSize);
+                Array.Copy(tensor, 0, tensor, 2 * planeSize, planeSize);
+            }
+            return new DenseTensor<float>(tensor, new[] { 1, 3, tensorH, tensorW });
+        }
+
         /// <summary>
         /// 数据过滤
         /// </summary>
@@ -526,13 +758,33 @@ namespace MyVision.Models.Structures
                         data.RemoveAt(i);
                         continue;
                     }
-                    SetDisplayMetrics(data[i], LabelInfoList[label], pixelResolution);
-                    bool IsNG = true;
-                    if (LabelInfoList[label].IsLengthThreshold)
+                    if (IsBeautyNeedlePatch && AlgorithmIndex == 0 && label == BeautyNeedleLabelIndex)
                     {
-                        if (data[i].basic.DisplayLength < LabelInfoList[label].LengthThreshold)
-                            IsNG = false;
+                        // 指定类别以实际断针长度判定，不能再用检测框的对角线/面积过滤。
+                        var measured = data[i].NeedleMeasurement ??= NeedleMeasurement.Failed("未执行断针测量");
+                        var metrics = data[i].basic;
+                        double lengthMm = measured?.Success == true ? measured.MissingLengthPixels * pixelResolution : 0;
+                        metrics.DisplayLength = measured?.Success == true
+                            ? (float)lengthMm : 0;
+                        metrics.DisplayNum = 0;
+                        data[i].basic = metrics;
+                        if (measured?.Success == true && lengthMm < BeautyNeedleLengthThreshold)
+                            data.RemoveAt(i);
+                        continue; // 测量失败仍保留NG，标签明确显示失败。
                     }
+                    SetDisplayMetrics(data[i], LabelInfoList[label], pixelResolution);
+                    double widthMm = Math.Abs(data[i].basic.X2 - data[i].basic.X1) * pixelResolution;
+                    double heightMm = Math.Abs(data[i].basic.Y2 - data[i].basic.Y1) * pixelResolution;
+                    var lengthSettings = LabelInfoList[label];
+                    bool skeletonEnabled = lengthSettings.IsSegLengthThreshold
+                        && (ModelTask == ModelTask.segment || AlgorithmIndex == 1 || AlgorithmIndex == 2);
+                    bool hasLengthFilter = lengthSettings.IsWidthThreshold || lengthSettings.IsHeightThreshold || lengthSettings.IsDiagonalThreshold || skeletonEnabled;
+                    // 已启用的长度条件按“或”组合：任意一项严格超过阈值才保留为 NG。
+                    bool IsNG = !hasLengthFilter
+                        || lengthSettings.IsWidthThreshold && widthMm > lengthSettings.WidthThreshold
+                        || lengthSettings.IsHeightThreshold && heightMm > lengthSettings.HeightThreshold
+                        || lengthSettings.IsDiagonalThreshold && Math.Sqrt(widthMm * widthMm + heightMm * heightMm) > lengthSettings.DiagonalThreshold
+                        || skeletonEnabled && data[i].basic.DisplaySkeletonLength > lengthSettings.SegLengthThreshold;
                     if (LabelInfoList[label].IsAreaThreshold)
                     {
                         if (data[i].basic.DisplayNum < LabelInfoList[label].AreaThreshold)
@@ -565,77 +817,166 @@ namespace MyVision.Models.Structures
 
         void SetDisplayMetrics(OnnxResult item, LabelInfo label, double pixelResolution)
         {
-            bool needLength = label.IsLengthThreshold;
+            bool needLength = label.IsDiagonalThreshold || label.IsWidthThreshold || label.IsHeightThreshold;
             bool needArea = label.IsAreaThreshold || label.IsSegAreaThreshold;
             var copy = item.basic;
             copy.DisplayLength = 0;
+            copy.DisplaySkeletonLength = 0;
             copy.DisplayNum = 0;
+            double w = Math.Abs(item.basic.X2 - item.basic.X1);
+            double h = Math.Abs(item.basic.Y2 - item.basic.Y1);
+            copy.DisplayWidth = w * pixelResolution;
+            copy.DisplayHeight = h * pixelResolution;
+            copy.DisplayDiagonal = Math.Sqrt(copy.DisplayWidth * copy.DisplayWidth + copy.DisplayHeight * copy.DisplayHeight);
             bool useMask = (ModelTask == ModelTask.segment || AlgorithmIndex == 1 || AlgorithmIndex == 2)
                 && item.mask != null && !item.mask.Empty();
-            if (useMask)
+            if (needLength)
+                copy.DisplayLength = (float)(BoxLength(w, h, label.IsDiagonalThreshold ? 0 : label.IsWidthThreshold ? 1 : 2) * pixelResolution);
+            if (useMask && label.IsSegLengthThreshold)
             {
-                if (needLength)
-                    copy.DisplayLength = (float)ComputeSegLength(item, pixelResolution);
-                if (needArea)
-                    copy.DisplayNum = (float)(Cv2.CountNonZero(item.mask) * pixelResolution * pixelResolution);
+                copy.DisplaySkeletonLength = SegmentationSkeletonLength.MeasurePixels(item.mask) * pixelResolution;
+                if (!needLength) copy.DisplayLength = (float)copy.DisplaySkeletonLength;
             }
-            else
+            if (needArea)
             {
-                double w = item.basic.X2 - item.basic.X1;
-                double h = item.basic.Y2 - item.basic.Y1;
-                if (needLength)
-                    copy.DisplayLength = (float)(Math.Sqrt(w * w + h * h) * pixelResolution);
-                if (needArea)
-                    copy.DisplayNum = (float)(w * h * pixelResolution * pixelResolution);
+                copy.DisplayNum = useMask
+                    ? (float)(Cv2.CountNonZero(item.mask) * pixelResolution * pixelResolution)
+                    : (float)(w * h * pixelResolution * pixelResolution);
             }
             item.basic = copy;
         }
 
-        double ComputeSegLength(OnnxResult item, double pixelResolution)
+        static double BoxLength(double width, double height, int measure)
         {
-            using var binary = new Mat();
-            Cv2.Threshold(item.mask, binary, 0, 255, ThresholdTypes.Binary);
-            Cv2.FindContours(binary, out OpenCvSharp.Point[][] contours, out _, RetrievalModes.External, ContourApproximationModes.ApproxSimple);
-            if (contours == null || contours.Length == 0)
-            {
-                double w = item.basic.X2 - item.basic.X1;
-                double h = item.basic.Y2 - item.basic.Y1;
-                return Math.Sqrt(w * w + h * h) * pixelResolution;
-            }
-            double maxLen = 0;
-            foreach (var contour in contours)
-            {
-                if (contour.Length < 2)
-                    continue;
-                if (contour.Length >= 5)
-                {
-                    var rect = Cv2.MinAreaRect(contour);
-                    maxLen = Math.Max(maxLen, Math.Max(rect.Size.Width, rect.Size.Height));
-                }
-                else
-                {
-                    var box = Cv2.BoundingRect(contour);
-                    maxLen = Math.Max(maxLen, Math.Sqrt(box.Width * box.Width + box.Height * box.Height));
-                }
-            }
-            return maxLen * pixelResolution;
+            if (measure == 1)
+                return width;
+            if (measure == 2)
+                return height;
+            return Math.Sqrt(width * width + height * height);
         }
 
-        public string BuildResultLabelMessage(OnnxResult data)
+        public string BuildResultLabelMessage(OnnxResult data, bool asciiMeasurement = false)
         {
             var label = LabelInfoList[data.basic.Label];
             var parts = new List<string> { label.LabelName };
-            if (label.IsLengthThreshold)
-                parts.Add($"{data.basic.DisplayLength:0.0000}mm");
-            if (label.IsAreaThreshold || label.IsSegAreaThreshold)
+            if (data.NeedleMeasurement != null)
+                parts.Add(data.NeedleMeasurement.Success
+                    ? $"{(asciiMeasurement ? "break=" : "断针")}{data.basic.DisplayLength:0.0000}mm"
+                    : (asciiMeasurement ? "break=FAILED" : "断针测量失败"));
+            else
+            {
+                // 同时启用时逐项显示，避免把宽、高误认为同一个长度。
+                if (label.IsDiagonalThreshold)
+                    parts.Add($"{(asciiMeasurement ? "diag=" : "对角线")}{data.basic.DisplayDiagonal:0.0000}mm");
+                if (label.IsWidthThreshold)
+                    parts.Add($"{(asciiMeasurement ? "w=" : "宽")}{data.basic.DisplayWidth:0.0000}mm");
+                if (label.IsHeightThreshold)
+                    parts.Add($"{(asciiMeasurement ? "h=" : "高")}{data.basic.DisplayHeight:0.0000}mm");
+                if (label.IsSegLengthThreshold && (ModelTask == ModelTask.segment || AlgorithmIndex == 1 || AlgorithmIndex == 2))
+                    parts.Add($"{(asciiMeasurement ? "skeleton=" : "骨架")}{data.basic.DisplaySkeletonLength:0.0000}mm");
+            }
+            if (data.NeedleMeasurement == null && (label.IsAreaThreshold || label.IsSegAreaThreshold))
                 parts.Add($"{data.basic.DisplayNum:0.0000}mm*mm");
             parts.Add($"{data.basic.Confidence:0.00}");
             return string.Join("_", parts);
         }
 
+        /// <summary>结果已恢复为整图坐标；测量仍在未缩放的工作区裁切图内进行。</summary>
+        public void PostprocessYolo(HObject imagePart, ref List<OnnxResult> results,
+            double pixelResolution, int cropX, int cropY)
+        {
+            if (IsBeautyNeedlePatch)
+            {
+                if (BeautyNeedleLabelIndex < 0 || BeautyNeedleLabelIndex >= LabelInfoList.Count)
+                    throw new InvalidOperationException("美容针瑕疵序号超出模型类别范围（序号从0开始）。");
+                if (!double.IsFinite(pixelResolution) || pixelResolution <= 0)
+                    throw new InvalidOperationException("美容针断针测量需要有效的像素分辨率（mm/px）。");
+                var geometry = new NeedleGeometryConstraints
+                {
+                    DirectionDegrees = BeautyNeedleDirectionAngle,
+                    AxisToleranceDegrees = BeautyNeedleAxisTolerance,
+                    TipAngleDegrees = BeautyNeedleTipAngle,
+                    TipAngleToleranceDegrees = BeautyNeedleTipAngleTolerance
+                };
+                if (!geometry.IsValid)
+                    throw new InvalidOperationException("美容针角度配置无效：夹角减容差必须大于0°，夹角加容差必须小于180°。");
+                HOperatorSet.GetImageSize(imagePart, out HTuple width, out HTuple height);
+                using (width) using (height)
+                {
+                    foreach (var item in results.Where(r => r.basic.Label == BeautyNeedleLabelIndex))
+                    {
+                        var box = item.basic;
+                        double bx = box.X1 - cropX, by = box.Y1 - cropY;
+                        double bw = box.X2 - box.X1, bh = box.Y2 - box.Y1;
+                        if (!double.IsFinite(bx) || !double.IsFinite(by) || !double.IsFinite(bw) || !double.IsFinite(bh)
+                            || bw < 12 || bh < 12 || bx < 2 || by < 2 || bx + bw > width.I - 2 || by + bh > height.I - 2)
+                        {
+                            item.NeedleMeasurement = NeedleMeasurement.Failed("针体区域过小或被工作区边界截断");
+                            continue;
+                        }
+                        int padding = (int)Math.Ceiling(Math.Max(bw, bh) * .3) + 4;
+                        int left = Math.Max(0, (int)Math.Floor(bx) - padding);
+                        int top = Math.Max(0, (int)Math.Floor(by) - padding);
+                        int right = Math.Min(width.I, (int)Math.Ceiling(bx + bw) + padding);
+                        int bottom = Math.Min(height.I, (int)Math.Ceiling(by + bh) + padding);
+                        // 只转换目标附近的小图，避免每个检测框都复制整张大图。
+                        HOperatorSet.CropPart(imagePart, out HObject patch, top, left, right - left, bottom - top);
+                        using (patch)
+                        {
+                            HOperatorSet.GetImageType(patch, out HTuple imageType);
+                            using (imageType)
+                            {
+                                if (imageType.S != "byte")
+                                {
+                                    item.NeedleMeasurement = NeedleMeasurement.Failed("断针测量需要8位图像");
+                                    continue;
+                                }
+                            }
+                            using Mat bgr = HObjectToBgrMat(patch);
+                            item.NeedleMeasurement = BeautyNeedleInspector.Measure(bgr,
+                                new Rect2d(bx - left, by - top, bw, bh), geometry).Offset(left + cropX, top + cropY);
+                        }
+                    }
+                }
+            }
+            Filtering(ref results, pixelResolution);
+        }
+
+        internal bool IsClassificationOk(OnnxResult result) => string.IsNullOrEmpty(ExpectedClassName)
+            || string.Equals(yolo.labels[result.basic.Label], ExpectedClassName, StringComparison.Ordinal);
+
+        internal string BuildClassificationMessage(OnnxResult result) =>
+            $"{yolo.labels[result.basic.Label]} {result.basic.Confidence:0.00}";
+
         public void DisplayYoloResult(List<OnnxResult> results, MyHSmartWindowControlWPF window,
             HObject originalImage = null, int cropX = 0, int cropY = 0)
         {
+            if (IsClassification)
+            {
+                if (results.Count > 0)
+                {
+                    var result = results[0];
+                    var halconWindow = window.HalconWindow;
+                    var settings = GlobalData.Instance.sysInfo;
+                    halconWindow.ConvertCoordinatesImageToWindow(result.basic.Y1, result.basic.X1,
+                        out double row, out double column);
+                    halconWindow.SetFont($"Arial-{settings.WindowResultSize}");
+                    halconWindow.GetStringExtents("NG", out _, out int statusWidth, out int statusHeight);
+                    halconWindow.SetFont($"Arial-{settings.LabelsSize}");
+                    string message = BuildClassificationMessage(result);
+                    halconWindow.GetStringExtents(message, out _, out int labelWidth, out int labelHeight);
+                    const int statusOrigin = 10;
+                    if (row < statusOrigin + statusHeight && row + labelHeight > statusOrigin
+                        && column < statusOrigin + statusWidth && column + labelWidth > statusOrigin)
+                        row = statusOrigin + statusHeight + 3;
+
+                    using var parameters = new HTuple("box_color", "shadow");
+                    using var values = new HTuple(IsClassificationOk(result) ? "green" : "red", "false");
+                    halconWindow.DispText(message, "window", row, column, "white", parameters, values);
+                }
+                return;
+            }
+
             if (AlgorithmIndex == 3 || AlgorithmIndex == 4)
             {
                 DisplayVitPoseKeypoints(results, window);
@@ -658,6 +999,7 @@ namespace MyVision.Models.Structures
                     HOperatorSet.GenRectangle1(out HObject rectangle, data.basic.Y1, data.basic.X1, data.basic.Y2, data.basic.X2);
                     window.HalconWindow.DispObj(rectangle);
                     rectangle.Dispose();
+                    DisplayNeedleMeasurement(data, window.HalconWindow);
                 }
             }
             foreach (var data in results)
@@ -679,13 +1021,31 @@ namespace MyVision.Models.Structures
                 }
             }
         }
+        public static void DisplayNeedleMeasurement(OnnxResult data, HWindow window)
+        {
+            var measurement = data.NeedleMeasurement;
+            if (measurement?.Success != true) return;
+            window.SetColor("cyan");
+            window.DispLine(measurement.UpperStart.Y, measurement.UpperStart.X,
+                measurement.ExpectedTip.Y, measurement.ExpectedTip.X);
+            window.DispLine(measurement.LowerStart.Y, measurement.LowerStart.X,
+                measurement.ExpectedTip.Y, measurement.ExpectedTip.X);
+            window.SetColor("yellow");
+            window.DispLine(measurement.ActualTip.Y, measurement.ActualTip.X,
+                measurement.ExpectedTip.Y, measurement.ExpectedTip.X);
+            window.DispCross(measurement.ExpectedTip.Y, measurement.ExpectedTip.X, 5, 0);
+            window.DispCross(measurement.ActualTip.Y, measurement.ActualTip.X, 4, 0);
+            window.SetColor(GlobalData.Instance.sysInfo.BackgroundColor);
+        }
         public void ConvertMasksToRegions(HSmartWindowControlWPF window, List<OnnxResult> dataList)
         {
             foreach (var data in dataList)
             {
                 if (LabelInfoList[(int)data.basic.Label].IsDraw)
                 {
-                    Mat mask = data.mask; // 0/1 二值 mask
+                    Mat mask = data.mask; // 0/1 二值 mask。框太细时原型图上没有有效区域，掩膜为空。
+                    if (mask == null || mask.Empty())
+                        continue;
                     int maskW = mask.Cols;
                     int maskH = mask.Rows;
 
@@ -801,7 +1161,7 @@ namespace MyVision.Models.Structures
             {
                 HOperatorSet.GetImagePointer1(image, out HTuple ptr, out HTuple _, out _, out _);
                 using var grayView = new Mat(height, width, MatType.CV_8UC1, (IntPtr)ptr.IP);
-                return grayView.Clone().CvtColor(ColorConversionCodes.GRAY2BGR);
+                return grayView.CvtColor(ColorConversionCodes.GRAY2BGR);
             }
 
             HOperatorSet.GetImagePointer3(image, out HTuple ptrR, out HTuple ptrG, out HTuple ptrB, out _, out _, out _);
@@ -809,7 +1169,7 @@ namespace MyVision.Models.Structures
             using var gView = new Mat(height, width, MatType.CV_8UC1, (IntPtr)ptrG.IP);
             using var bView = new Mat(height, width, MatType.CV_8UC1, (IntPtr)ptrB.IP);
             var bgr = new Mat();
-            Cv2.Merge(new Mat[] { bView.Clone(), gView.Clone(), rView.Clone() }, bgr);
+            Cv2.Merge(new Mat[] { bView, gView, rView }, bgr);
             return bgr;
         }
 
@@ -842,20 +1202,27 @@ namespace MyVision.Models.Structures
             !float.IsNaN(p.X) && !float.IsInfinity(p.X)
             && !float.IsNaN(p.Y) && !float.IsInfinity(p.Y);
 
+        /// <summary>与窗口显示共用抓边点筛选，供结果图保存使用。</summary>
+        public List<(int Index, Pose Point)> SelectGrabEdgePoints(Pose[] pose)
+        {
+            if (pose == null || pose.Length == 0)
+                return new List<(int Index, Pose Point)>();
+            if (onnxModel is VitPose vit)
+                return vit.SelectPoints(pose);
+            return pose.Select((p, i) => (Index: i + 1, Point: p))
+                .Where(t => IsFinitePoint(t.Point)).ToList();
+        }
+
         void DisplayVitPoseKeypoints(List<OnnxResult> results, MyHSmartWindowControlWPF window)
         {
             if (window?.HalconWindow == null || results == null)
                 return;
-            var vit = onnxModel as VitPose;
             double radius = 2;
             foreach (var data in results)
             {
                 if (data.pose == null || data.pose.Length == 0)
                     continue;
-                var selected = vit != null
-                    ? vit.SelectPoints(data.pose)
-                    : data.pose.Select((p, i) => (Index: i + 1, Point: p))
-                        .Where(t => IsFinitePoint(t.Point)).ToList();
+                var selected = SelectGrabEdgePoints(data.pose);
                 HOperatorSet.SetColor(window.HalconWindow, "orange");
                 HOperatorSet.SetDraw(window.HalconWindow, "fill");
                 foreach (var (index, p) in selected)
@@ -919,6 +1286,16 @@ namespace MyVision.Models.Structures
             set { SetProperty(ref confidence, value); }
         }
 
+        private int lengthMeasure = 0;
+        /// <summary>
+        /// 长度计算：0 方框对角线，1 宽，2 高
+        /// </summary>
+        public int LengthMeasure
+        {
+            get { return lengthMeasure; }
+            set { SetProperty(ref lengthMeasure, value < 0 || value > 2 ? 0 : value); }
+        }
+
         private double lengthThreshold = 0;
         /// <summary>
         /// 长度阈值
@@ -939,6 +1316,50 @@ namespace MyVision.Models.Structures
             set { SetProperty(ref isLengthThreshold, value); }
         }
 
+        // 新字段未保存过时，按旧版三选一配置取值；显式关闭后不再回退。
+        // 保留旧字段供历史项目读取，新字段各自持久化，且不依赖 JSON 属性顺序。
+        private bool? isDiagonalThreshold;
+        public bool IsDiagonalThreshold
+        {
+            get => isDiagonalThreshold ?? (IsLengthThreshold && LengthMeasure == 0);
+            set { SetProperty(ref isDiagonalThreshold, (bool?)value); }
+        }
+
+        private double? diagonalThreshold;
+        public double DiagonalThreshold
+        {
+            get => diagonalThreshold ?? (LengthMeasure == 0 ? LengthThreshold : 0);
+            set { SetProperty(ref diagonalThreshold, (double?)value); }
+        }
+
+        private bool? isWidthThreshold;
+        public bool IsWidthThreshold
+        {
+            get => isWidthThreshold ?? (IsLengthThreshold && LengthMeasure == 1);
+            set { SetProperty(ref isWidthThreshold, (bool?)value); }
+        }
+
+        private double? widthThreshold;
+        public double WidthThreshold
+        {
+            get => widthThreshold ?? (LengthMeasure == 1 ? LengthThreshold : 0);
+            set { SetProperty(ref widthThreshold, (double?)value); }
+        }
+
+        private bool? isHeightThreshold;
+        public bool IsHeightThreshold
+        {
+            get => isHeightThreshold ?? (IsLengthThreshold && LengthMeasure == 2);
+            set { SetProperty(ref isHeightThreshold, (bool?)value); }
+        }
+
+        private double? heightThreshold;
+        public double HeightThreshold
+        {
+            get => heightThreshold ?? (LengthMeasure == 2 ? LengthThreshold : 0);
+            set { SetProperty(ref heightThreshold, (double?)value); }
+        }
+
         private double areaThreshold = 0;
         /// <summary>
         /// 面积阈值
@@ -957,6 +1378,21 @@ namespace MyVision.Models.Structures
         {
             get { return isAreaThreshold; }
             set { SetProperty(ref isAreaThreshold, value); }
+        }
+
+        private double segLengthThreshold;
+        /// <summary>分割骨架长度阈值（mm），与标注框长宽对角线按“或”组合。</summary>
+        public double SegLengthThreshold
+        {
+            get => segLengthThreshold;
+            set => SetProperty(ref segLengthThreshold, value);
+        }
+
+        private bool isSegLengthThreshold;
+        public bool IsSegLengthThreshold
+        {
+            get => isSegLengthThreshold;
+            set => SetProperty(ref isSegLengthThreshold, value);
         }
 
         private double segAreaThreshold = 0;

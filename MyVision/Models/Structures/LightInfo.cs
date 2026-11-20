@@ -136,56 +136,70 @@ namespace MyVision.Models.Structures
             set { SetProperty(ref lightPorts, value); }
         }
 
-        SerialPortStream SerialPortStream = new SerialPortStream();
+        private int modeIndex;
+        /// <summary>0 常亮；1 拍照前亮、拍照后灭。</summary>
+        public int ModeIndex { get => modeIndex; set => SetProperty(ref modeIndex, value); }
 
+        private int settleMilliseconds = 50;
+        public int SettleMilliseconds { get => settleMilliseconds; set => SetProperty(ref settleMilliseconds, value); }
 
-        public LightInfo()
-        {
-
-        }
         public void init()
         {
-            try
-            {
-                var PortNames = SerialPortStream.GetPortNames();
-                LightPorts.AddRange(PortNames);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"获取串口列表失败: {ex.Message}");
-            }
+            LightPorts.Clear();
+            using var serial = new SerialPortStream();
+            foreach (var port in serial.GetPortNames()) LightPorts.Add(port);
         }
-        public void Send()
+
+        public void Validate()
         {
-            try
-            {
-                Enum.TryParse(Parity, true, out Parity ParityStr);
-                Enum.TryParse(StopBits, true, out StopBits StopBitsStr);
-                var sp = new SerialPortStream(LightPort, int.Parse(Baud), Data, ParityStr, StopBitsStr);
-                List<byte> bytes = new List<byte>();
-                if (TypeIndex == 0)
-                {
-                    byte[] data = { 0x42, (byte)Brightness1, (byte)Brightness2, (byte)Brightness3, (byte)Brightness4, 0x45, 0x2A };
-                    bytes.AddRange(data);
-                }
-                else if (TypeIndex == 1)
-                {
-                    byte[] data = { 0x53, (byte)Brightness1, (byte)Brightness2, (byte)Brightness3, (byte)Brightness4 };
-                    bytes.AddRange(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
-                    bytes.Add(0x43);
-                    bytes.Add(0x23);
-                }
-                sp.Open();
-                sp.Write(bytes.ToArray(), 0, bytes.Count);
-                var n = sp.BytesToRead;
-                byte[] buf = new byte[n];
-                sp.Read(buf, 0, n);
-                sp.Close();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"发送数据失败: {ex.Message}");
-            }
+            if (string.IsNullOrWhiteSpace(LightPort)) throw new ArgumentException("请选择光源串口。");
+            if (!int.TryParse(Baud, out int baud) || baud <= 0) throw new ArgumentException("波特率无效。");
+            if (Data < 5 || Data > 8) throw new ArgumentException("数据位必须为 5～8。");
+            if (!Enum.TryParse<RJCP.IO.Ports.Parity>(Parity, true, out var parity) || !Enum.IsDefined(parity))
+                throw new ArgumentException("校验位无效。");
+            if (!Enum.TryParse<RJCP.IO.Ports.StopBits>(StopBits, true, out var stop) || !Enum.IsDefined(stop))
+                throw new ArgumentException("停止位无效。");
+            if (TypeIndex < 0 || TypeIndex > 1 || ModeIndex < 0 || ModeIndex > 1) throw new ArgumentException("灯板类型或工作模式无效。");
+            if (new[] { Brightness1, Brightness2, Brightness3, Brightness4 }.Any(v => v < 0 || v > 255))
+                throw new ArgumentException("亮度必须为 0～255。");
+            if (SettleMilliseconds < 0 || SettleMilliseconds > 10000) throw new ArgumentException("亮灯等待时间必须为 0～10000 毫秒。");
         }
+
+        public byte[] BuildCommand(bool on)
+        {
+            var bytes = new byte[TypeIndex == 1 ? 43 : 7];
+            bytes[0] = TypeIndex == 1 ? (byte)0x53 : (byte)0x42;
+            if (on)
+            {
+                bytes[1] = checked((byte)Brightness1);
+                bytes[2] = checked((byte)Brightness2);
+                bytes[3] = checked((byte)Brightness3);
+                bytes[4] = checked((byte)Brightness4);
+            }
+            bytes[^2] = TypeIndex == 1 ? (byte)0x43 : (byte)0x45;
+            bytes[^1] = TypeIndex == 1 ? (byte)0x23 : (byte)0x2A;
+            return bytes;
+        }
+
+        public void Send() => Send(true);
+        public void Send(bool on)
+        {
+            Validate();
+            using var port = new SerialPortStream(LightPort, int.Parse(Baud), Data,
+                Enum.Parse<RJCP.IO.Ports.Parity>(Parity, true), Enum.Parse<RJCP.IO.Ports.StopBits>(StopBits, true));
+            port.WriteTimeout = 1000;
+            port.Open();
+            byte[] command = BuildCommand(on);
+            port.Write(command, 0, command.Length);
+            port.Flush();
+        }
+
+        public LightInfo Copy() => new LightInfo
+        {
+            IsLight = IsLight, LightPort = LightPort, Baud = Baud, Data = Data, Parity = Parity,
+            StopBits = StopBits, TypeIndex = TypeIndex, ModeIndex = ModeIndex,
+            Brightness1 = Brightness1, Brightness2 = Brightness2, Brightness3 = Brightness3,
+            Brightness4 = Brightness4, SettleMilliseconds = SettleMilliseconds
+        };
     }
 }

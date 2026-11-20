@@ -1,0 +1,96 @@
+<UserControl x:Class="MyVision.Views.AutoCalibrationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:md="clr-namespace:MyVision.Models"
+             xmlns:local="clr-namespace:MyVision.Views"
+             Width="1100" Height="720"
+             Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+             Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+    <UserControl.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Margin" Value="3"/><Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Foreground" Value="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"/>
+            <Setter Property="Background" Value="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Margin" Value="4"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <Setter Property="Background" Value="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Margin" Value="4"/>
+            <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <Setter Property="Background" Value="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value><Style TargetType="ComboBoxItem">
+                    <Setter Property="Background" Value="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"/>
+                    <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                </Style></Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="TextBlock">
+            <Setter Property="Margin" Value="4"/><Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="12">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="390"/></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="220"/></Grid.RowDefinitions>
+        <Border BorderThickness="1" BorderBrush="Gray" Margin="0,0,12,10">
+            <local:MyHSmartWindowControlWPF HMoveContent="False"/>
+        </Border>
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="相机与监听" FontSize="17" FontWeight="SemiBold"/>
+                <StackPanel IsEnabled="{Binding CanConfigure}">
+                    <DockPanel>
+                        <TextBlock Text="相机品牌" Width="72"/>
+                        <ComboBox ItemsSource="{Binding Brands}" SelectedItem="{Binding sysInfo.CameraType, Source={x:Static md:GlobalData.Instance}}"/>
+                    </DockPanel>
+                    <DockPanel>
+                        <Button Content="查询相机" Command="{Binding SearchCamerasCmd}" DockPanel.Dock="Right"/>
+                        <ComboBox ItemsSource="{Binding Cameras.CameraList}" DisplayMemberPath="DisplayName" SelectedValuePath="Name"
+                                  SelectedValue="{Binding SelectedCameraSn, Mode=TwoWay}" MinWidth="180"/>
+                    </DockPanel>
+                    <TextBlock Text="{Binding Settings.Camera.SerialNumber, StringFormat=当前序列号：{0}}"/>
+                    <DockPanel><TextBlock Text="监听 IP" Width="72"/><TextBox Text="{Binding sysInfo.FreeTcpListenIp, Source={x:Static md:GlobalData.Instance}, UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
+                    <DockPanel><TextBlock Text="端口" Width="72"/><TextBox Text="{Binding sysInfo.FreeTcpPort, Source={x:Static md:GlobalData.Instance}, UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
+                    <DockPanel><TextBlock Text="允许误差" Width="72"/><TextBox Text="{Binding Settings.MaxError, UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
+                    <TextBlock Text="误差单位与机械臂 X,Y 一致；九点应覆盖实际工作范围。" Opacity="0.75"/>
+                    <DockPanel><TextBlock Text="角度系数" Width="72"/><TextBox Text="{Binding Settings.AngleCoefficient, UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
+                    <DockPanel><TextBlock Text="角度偏移°" Width="72"/><TextBox Text="{Binding Settings.AngleOffset, UpdateSourceTrigger=PropertyChanged}"/></DockPanel>
+                    <WrapPanel><Button Content="开启监听" Command="{Binding ListenCmd}"/><Button Content="保存设置" Command="{Binding SaveSettingsCmd}"/></WrapPanel>
+                </StackPanel>
+                <TextBlock Text="{Binding Protocol.ListeningStatus}"/>
+                <WrapPanel>
+                    <Button Content="开始九点标定" Command="{Binding BeginCmd}" IsEnabled="{Binding CanConfigure}"/>
+                    <Button Content="停止标定" Command="{Binding StopCmd}"/>
+                    <Button Content="停止监听" Command="{Binding StopListenCmd}"/>
+                </WrapPanel>
+                <TextBlock Text="{Binding Protocol.Status}" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding SavedStatus}"/>
+                <TextBlock Text="标定：C,X,Y → OK，共九次。&#x0a;绝对坐标模式：R1 返回角度偏差，R2 返回机械 X,Y。&#x0a;相对补偿模式：R1 返回回正角度，R2 返回至标准位置的移动量。可在区域个性化中切换。&#x0a;所有报文以 CRLF 结尾；失败回复 NG。支持保持连接或重新连接。" Opacity="0.85"/>
+            </StackPanel>
+        </ScrollViewer>
+        <DataGrid Grid.Row="1" Grid.ColumnSpan="2" ItemsSource="{Binding Protocol.Samples}"
+                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                  RowBackground="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"
+                  AlternatingRowBackground="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
+                  Background="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"
+                  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+            <DataGrid.ColumnHeaderStyle><Style TargetType="DataGridColumnHeader">
+                <Setter Property="Background" Value="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                <Setter Property="Foreground" Value="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"/>
+                <Setter Property="Padding" Value="8,6"/>
+            </Style></DataGrid.ColumnHeaderStyle>
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="点" Binding="{Binding Index}" Width="50"/>
+                <DataGridTextColumn Header="像素行" Binding="{Binding Row, StringFormat=F3}" Width="200"/>
+                <DataGridTextColumn Header="像素列" Binding="{Binding Column, StringFormat=F3}" Width="200"/>
+                <DataGridTextColumn Header="机械 X" Binding="{Binding MachineX, StringFormat=F4}" Width="200"/>
+                <DataGridTextColumn Header="机械 Y" Binding="{Binding MachineY, StringFormat=F4}" Width="200"/>
+                <DataGridTextColumn Header="误差" Binding="{Binding Error, StringFormat=F4}" Width="200"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</UserControl>

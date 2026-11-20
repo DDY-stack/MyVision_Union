@@ -1,4 +1,4 @@
-<UserControl x:Class="MyVision.RegionConfigView.HrnetView"
+﻿<UserControl x:Class="MyVision.RegionConfigView.HrnetView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -22,6 +22,10 @@
                     <mat:PackIcon Kind="Folder" Width="20" Height="20"/>
                 </Button>
             </StackPanel>
+            <CheckBox Content="加密模型" Margin="10"
+                      IsChecked="{Binding RegionInfo.DeepLearningInfo.IsEncryptedModel, Mode=TwoWay}"
+                      ToolTip="选择模型前设置；修改后需重新加载模型"
+                      Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
             <hc:TextBox hc:TitleElement.Title="滑窗重叠：" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="70"
                         Width="200" Margin="10" HorizontalAlignment="Left"
                         Text="{Binding Hrnet.TileOverlap}"

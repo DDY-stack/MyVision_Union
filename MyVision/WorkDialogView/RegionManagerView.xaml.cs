@@ -16,6 +16,17 @@ using System.Windows.Shapes;
 
 namespace MyVision.WorkDialogView
 {
+    public class RegionModeNameConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            string[] names = { "图片采集", "模型推理", "模板匹配", "脚本函数", "图像差分", "AI抓边" };
+            return value is int index && index >= 0 && index < names.Length ? names[index] : "未设置";
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+    }
+
     /// <summary>
     /// RegionManagerView.xaml 的交互逻辑
     /// </summary>
@@ -24,6 +35,12 @@ namespace MyVision.WorkDialogView
         public RegionManagerView()
         {
             InitializeComponent();
+        }
+
+        private void RegionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (e.OriginalSource == RegionList && RegionList.SelectedItem != null)
+                RegionList.Dispatcher.BeginInvoke(new Action(() => RegionList.ScrollIntoView(RegionList.SelectedItem)));
         }
     }
     public class ListToStringConverter : IValueConverter

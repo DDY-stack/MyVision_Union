@@ -8,6 +8,7 @@ using Prism.Services.Dialogs;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -33,6 +34,27 @@ namespace MyVision.RegionConfigViewModel
             set { SetProperty(ref halconWindowInfo, value); }
         }
 
+        RegionConfigViewModel regionConfig;
+        public RegionConfigViewModel RegionConfig
+        {
+            get => regionConfig;
+            private set
+            {
+                if (regionConfig != null)
+                {
+                    regionConfig.PropertyChanged -= OnRegionConfigPropertyChanged;
+                    regionConfig.PreviewReplaced -= ClearTestMatch;
+                }
+                SetProperty(ref regionConfig, value);
+                if (regionConfig != null)
+                {
+                    regionConfig.PropertyChanged += OnRegionConfigPropertyChanged;
+                    regionConfig.PreviewReplaced += ClearTestMatch;
+                }
+            }
+        }
+
+        (TemplateMatchResult Result, HObject Image, string WriteLog) lastTestMatch;
         private string lastResultText = "";
         public string LastResultText
         {
@@ -61,6 +83,7 @@ namespace MyVision.RegionConfigViewModel
         public DelegateCommand EditTemplateCmd { get; set; }
         public DelegateCommand DeleteTemplateCmd { get; set; }
         public DelegateCommand TestMatchCmd { get; set; }
+        public DelegateCommand AutoCalibrationCmd { get; }
 
         public FindModelModeViewModel(IDialogService dialogService)
         {
@@ -69,6 +92,18 @@ namespace MyVision.RegionConfigViewModel
             EditTemplateCmd = new DelegateCommand(EditTemplate);
             DeleteTemplateCmd = new DelegateCommand(DeleteTemplate);
             TestMatchCmd = new DelegateCommand(TestMatch);
+            AutoCalibrationCmd = new DelegateCommand(() =>
+            {
+                try
+                {
+                    _dialogService.ShowDialog("AutoCalibrationView", new DialogParameters { { "RegionInfo", RegionInfo } }, _ =>
+                    {
+                        RegionConfig?.RefreshMachineCoordinates();
+                        RefreshTestMatchCoordinates();
+                    });
+                }
+                catch (Exception ex) { MessageBox.Show(ex.Message); }
+            });
         }
 
         void RefreshProjectTemplates(string selectName = null)
@@ -110,6 +145,7 @@ namespace MyVision.RegionConfigViewModel
                 if (string.IsNullOrWhiteSpace(name) || RegionInfo?.TemplateMatchingInfo == null)
                     return;
 
+                lastTestMatch = default;
                 var info = RegionInfo.TemplateMatchingInfo;
                 if (string.Equals(info.ModelName, name, StringComparison.OrdinalIgnoreCase)
                     && !string.IsNullOrWhiteSpace(info.ModelPath)
@@ -176,6 +212,7 @@ namespace MyVision.RegionConfigViewModel
                     info.ResetLoadedTemplate();
 
                 RefreshProjectTemplates("");
+                lastTestMatch = default;
                 LastResultText = $"已删除模板：{name}";
             }
             catch (Exception ex)
@@ -199,7 +236,7 @@ namespace MyVision.RegionConfigViewModel
                     if (!string.IsNullOrWhiteSpace(SelectedTemplateName)
                         && !string.Equals(info.ModelName, SelectedTemplateName, StringComparison.OrdinalIgnoreCase))
                         LoadSelectedTemplate(SelectedTemplateName);
-                    info.EnsureRegionLoaded();
+                    info.EnsureRegionLoaded(forceReload: true);
                 }
 
                 HObject imageCopy = null;
@@ -241,6 +278,7 @@ namespace MyVision.RegionConfigViewModel
                     imageCopy.Dispose();
                     if (callback.Result == ButtonResult.OK)
                     {
+                        lastTestMatch = default;
                         RefreshProjectTemplates(RegionInfo.TemplateMatchingInfo.ModelName);
                         LastResultText = $"当前模板：{RegionInfo.TemplateMatchingInfo.ModelName}";
                     }
@@ -254,6 +292,7 @@ namespace MyVision.RegionConfigViewModel
 
         void TestMatch()
         {
+            lastTestMatch = default;
             try
             {
                 if (HalconWindowInfo?.MyImage == null || !HalconWindowInfo.MyImage.IsInitialized())
@@ -263,21 +302,82 @@ namespace MyVision.RegionConfigViewModel
                 }
 
                 var info = RegionInfo.TemplateMatchingInfo;
-                var result = info.Find(HalconWindowInfo.MyImage);
-                if (HalconWindowInfo.WindowControlWPF?.HalconWindow != null)
+                HObject search = RegionInfo.ApplyReduceOnCroppedImage(HalconWindowInfo.MyImage);
+                TemplateMatchResult result = null;
+                try
                 {
-                    HalconWindowInfo.WindowControlWPF.HalconWindow.ClearWindow();
-                    HalconWindowInfo.WindowControlWPF.HalconWindow.DispObj(HalconWindowInfo.MyImage);
-                    info.Display(result, HalconWindowInfo.WindowControlWPF);
+                    result = info.Find(search);
+                    DisplayTestMatch(result);
+                    string writeLog = info.WriteMatchResultToModbus(result);
+                    UpdateTestMatchText(result, writeLog);
+                    if (info.IsLocateMode && result.IsFound)
+                        lastTestMatch = (result, HalconWindowInfo.MyImage, writeLog);
+                    if (!result.IsFound)
+                        MessageBox.Show(result.Message);
                 }
-                LastResultText = result.Message;
-                if (!result.IsFound)
-                    MessageBox.Show(result.Message);
+                finally
+                {
+                    search?.Dispose();
+                    result?.DisposeDefects();
+                }
             }
             catch (Exception ex)
             {
+                try
+                {
+                    RegionInfo?.TemplateMatchingInfo?.WriteMatchResultToModbus(null, error: true);
+                }
+                catch { }
                 MessageBox.Show(ex.Message);
             }
+        }
+
+        void DisplayTestMatch(TemplateMatchResult result)
+        {
+            var window = HalconWindowInfo.WindowControlWPF;
+            if (window?.HalconWindow == null)
+                return;
+
+            window.HalconWindow.ClearWindow();
+            window.HalconWindow.DispObj(HalconWindowInfo.MyImage);
+            RegionInfo.TemplateMatchingInfo.Display(result, window,
+                formatCoordinates: RegionConfig?.ShowMachineCoordinates == true ? RegionConfig.FormatMachineCoordinates : null);
+        }
+
+        void UpdateTestMatchText(TemplateMatchResult result, string writeLog)
+        {
+            string message = result.Message;
+            if (result.IsFound && RegionConfig?.ShowMachineCoordinates == true)
+            {
+                string coordinates = RegionConfig.FormatMachineCoordinates(result.Row, result.Column);
+                message = TemplateMatchResult.FormatCoordMessage(result.IsOk, result.Score, result.Column, result.Row,
+                    result.Angle, coordinates);
+            }
+            LastResultText = string.IsNullOrWhiteSpace(writeLog) ? message : $"{message}  {writeLog}";
+        }
+
+        void RefreshTestMatchCoordinates()
+        {
+            var (result, image, writeLog) = lastTestMatch;
+            if (result == null || !ReferenceEquals(image, HalconWindowInfo.MyImage))
+                return;
+
+            DisplayTestMatch(result);
+            UpdateTestMatchText(result, writeLog);
+        }
+
+        void OnRegionConfigPropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(RegionConfigViewModel.ShowMachineCoordinates))
+                RefreshTestMatchCoordinates();
+        }
+
+        void ClearTestMatch()
+        {
+            if (lastTestMatch.Result == null)
+                return;
+            lastTestMatch = default;
+            LastResultText = "";
         }
 
         public void OnNavigatedTo(NavigationContext navigationContext)
@@ -287,6 +387,8 @@ namespace MyVision.RegionConfigViewModel
                 RegionInfo = navigationContext.Parameters.GetValue<RegionInfo>("RegionInfo");
                 if (navigationContext.Parameters.ContainsKey("HalconWindowInfo"))
                     HalconWindowInfo = navigationContext.Parameters.GetValue<HalconWindowInfo>("HalconWindowInfo");
+                lastTestMatch = default;
+                RegionConfig = navigationContext.Parameters.GetValue<RegionConfigViewModel>("RegionConfig");
                 HalconWindowInfo.SaveShapeModelCmd = MakeTemplateCmd;
                 RefreshProjectTemplates(RegionInfo.TemplateMatchingInfo.ModelName);
                 LastResultText = string.IsNullOrWhiteSpace(RegionInfo.TemplateMatchingInfo.ModelName)
@@ -300,6 +402,10 @@ namespace MyVision.RegionConfigViewModel
         }
 
         public bool IsNavigationTarget(NavigationContext navigationContext) => true;
-        public void OnNavigatedFrom(NavigationContext navigationContext) { }
+        public void OnNavigatedFrom(NavigationContext navigationContext)
+        {
+            RegionConfig = null;
+            lastTestMatch = default;
+        }
     }
 }

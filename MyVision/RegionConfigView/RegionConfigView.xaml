@@ -11,6 +11,9 @@
              xmlns:md="clr-namespace:MyVision.Models"
              mc:Ignorable="d" Width="800" Height="800"
              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="500"/>
@@ -26,7 +29,8 @@
                 <TextBlock Text="{Binding RegionInfo.Name}" HorizontalAlignment="Center" FontSize="20"
                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
             </Border>
-            <mywindow:MyHSmartWindowControlWPF  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Grid.Row="1" Margin="10">
+            <mywindow:MyHSmartWindowControlWPF HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                             Grid.Row="1" Margin="10" HMouseMove="OnHalconMouseMove">
                 <i:Interaction.Triggers>
                     <i:EventTrigger EventName="PreviewMouseRightButtonDown">
                         <prism:InvokeCommandAction Command="{Binding HalconWindowInfo.PreviewMouseRightButtonDownCmd}" CommandParameter="{Binding}"/>
@@ -43,12 +47,14 @@
                             <MenuItem Header="绘制多边形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="x"></MenuItem>
                         </MenuItem>
                         <MenuItem Header="绘制屏蔽ROI">
+                            <MenuItem Header="涂抹／擦除屏蔽区域" Command="{Binding PaintReduceRegionCmd}"/>
+                            <Separator/>
                             <MenuItem Header="绘制矩形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_r1"></MenuItem>
                             <MenuItem Header="绘制仿射矩形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_r2"></MenuItem>
                             <MenuItem Header="绘制圆形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_c"></MenuItem>
                             <MenuItem Header="绘制椭圆" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_e"></MenuItem>
                             <MenuItem Header="绘制多边形" Command="{Binding HalconWindowInfo.DrawRoiCmd}" CommandParameter="_x"></MenuItem>
-                            <MenuItem Header="显示屏蔽区域" Command="{Binding DrawReduceRegionCmd}" CommandParameter="_x"></MenuItem>
+                            <MenuItem Header="修改屏蔽区域" Command="{Binding HalconWindowInfo.DrawReduceRegionCmd}"></MenuItem>
                         </MenuItem>
                         <MenuItem Header="保存">
                             <MenuItem Header="保存图片" Command="{Binding HalconWindowInfo.SaveImgCmd}"></MenuItem>
@@ -64,11 +70,27 @@
                     </ContextMenu>
                 </mywindow:MyHSmartWindowControlWPF.ContextMenu>
             </mywindow:MyHSmartWindowControlWPF>
+            <TextBlock Text="{Binding PreviewStatus}" Grid.Row="1" Margin="20"
+                       VerticalAlignment="Top" TextWrapping="Wrap" IsHitTestVisible="False"
+                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Orientation="Horizontal" Margin="5" Grid.Row="1">
-                <Label Content="行:" Foreground="LawnGreen"  Background="Transparent"  BorderThickness="0"></Label>
-                <TextBlock Text="{Binding HalconWindowInfo.ShowRow}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
-                <Label Content="列:" Foreground="LawnGreen" Background="Transparent"  BorderThickness="0"></Label>
-                <TextBlock Text="{Binding HalconWindowInfo.ShowCol}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ShowMachineCoordinates}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Label Content="行:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"/>
+                    <TextBlock Text="{Binding HalconWindowInfo.ShowRow}" Foreground="LawnGreen" VerticalAlignment="Center"/>
+                    <Label Content="列:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"/>
+                    <TextBlock Text="{Binding HalconWindowInfo.ShowCol}" Foreground="LawnGreen" VerticalAlignment="Center"/>
+                </StackPanel>
+                <TextBlock Text="{Binding MachineCoordinateText}" Foreground="LawnGreen" VerticalAlignment="Center"
+                           Visibility="{Binding ShowMachineCoordinates, Converter={StaticResource BoolToVis}}"/>
                 <Label Content="|R:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>
                 <TextBlock Text="{Binding HalconWindowInfo.ShowR}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
                 <Label Content="G:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>

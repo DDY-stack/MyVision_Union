@@ -26,7 +26,7 @@
                     <Setter Property="Foreground" Value="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"/>
                 </Style>
             </Menu.ItemContainerStyle>
-            <MenuItem Header="    视图(V)" Height="40" Width="100">
+            <MenuItem Header=" 视图(V)" Height="40" Margin="0,0,20,0">
                 <MenuItem.ItemContainerStyle>
                     <Style TargetType="MenuItem">
                         <Setter Property="Background" Value="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
@@ -55,7 +55,7 @@
                     </MenuItem.Icon>
                 </MenuItem>
             </MenuItem>
-            <MenuItem Header="    功能(F)" Height="40" Width="100">
+            <MenuItem Header=" 功能(F)" Height="40" Margin="0,0,20,0">
                 <MenuItem.ItemContainerStyle>
                     <Style TargetType="MenuItem">
                         <Setter Property="Background" Value="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
@@ -84,7 +84,7 @@
                     </MenuItem.Icon>
                 </MenuItem>
             </MenuItem>
-            <MenuItem Header="    帮助(H)" Height="40" Width="100">
+            <MenuItem Header=" 帮助(H)" Height="40" Margin="0,0,20,0">
                 <MenuItem.ItemContainerStyle>
                     <Style TargetType="MenuItem">
                         <Setter Property="Background" Value="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>

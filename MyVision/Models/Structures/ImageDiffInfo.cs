@@ -11,6 +11,23 @@ namespace MyVision.Models.Structures
 {
     public class ImageDiffInfo : BindableBase
     {
+        // 每个差分区域独立持有，避免不同 ROI 之间互相覆盖模板缓存。
+        private readonly ShapeTemplateInspection.TemplateCache templateCache = new();
+
+        private int inspectionMode;
+        /// <summary>0 原灰度差分；1 原差分 + 黑框单独处理。</summary>
+        public int InspectionMode
+        {
+            get => inspectionMode;
+            set
+            {
+                if (SetProperty(ref inspectionMode, value))
+                    ClearCache();
+            }
+        }
+
+        public ShapeInspectionSettings ShapeSettings { get; set; } = new();
+
         private int defectPolarityIndex = 2;
         /// <summary>
         /// 瑕疵明暗 0：暗 1：明亮 2：两者都检
@@ -61,8 +78,21 @@ namespace MyVision.Models.Structures
             set { SetProperty(ref templateRelPath, value); }
         }
 
+        private HObject templateImage;
         [JsonIgnore]
-        public HObject TemplateImage { get; set; }
+        public HObject TemplateImage
+        {
+            get => templateImage;
+            set
+            {
+                if (ReferenceEquals(templateImage, value)) return;
+                ClearCache();
+                templateImage = value;
+            }
+        }
+
+        /// <summary>模板重载、区域删除或项目切换时及时释放缓存中的原生图像。</summary>
+        public void ClearCache() => templateCache.Clear();
 
         public void Init(ProcessInfo processInfo = null)
         {
@@ -118,100 +148,34 @@ namespace MyVision.Models.Structures
         /// 图像差分。image0 为模板裁剪图，image1 为待检裁剪图。
         /// 返回 (OK, 瑕疵区域)，瑕疵区域坐标相对裁剪图。
         /// </summary>
-        public (bool, HObject) RunImageDiff(HObject image0, HObject image1)
+        public (bool, HObject) RunImageDiff(HObject image0, HObject image1,
+            HObject templateSource = null, int rowOffset = 0, int columnOffset = 0)
         {
             HOperatorSet.GenEmptyObj(out HObject empty);
-            HObject gray0 = null, gray1 = null;
-            HObject mean0 = null, mean1 = null;
-            HObject imageSub0 = null, imageSub1 = null, imageSub = null;
-            HObject region = null, regionClosing = null, regionOpening = null;
-            HObject connectedRegions = null;
-            HObject aligned1 = null;
             try
             {
                 if (image0 == null || !image0.IsInitialized() || image1 == null || !image1.IsInitialized())
                     return (false, empty);
-
-                HOperatorSet.GetImageSize(image0, out HTuple width0, out HTuple height0);
-                HOperatorSet.GetImageSize(image1, out HTuple width1, out HTuple height1);
-                HObject src1 = image1;
-                if (width0.I != width1.I || height0.I != height1.I)
-                {
-                    if (width0.I <= 0 || height0.I <= 0)
-                        return (false, empty);
-                    HOperatorSet.ZoomImageSize(image1, out aligned1, width0, height0, "bilinear");
-                    src1 = aligned1;
-                }
-
-                HOperatorSet.CountChannels(image0, out HTuple ch0);
-                HOperatorSet.CountChannels(src1, out HTuple ch1);
-                if (ch0.I == 1)
-                    HOperatorSet.CopyImage(image0, out gray0);
-                else
-                    HOperatorSet.Rgb1ToGray(image0, out gray0);
-                if (ch1.I == 1)
-                    HOperatorSet.CopyImage(src1, out gray1);
-                else
-                    HOperatorSet.Rgb1ToGray(src1, out gray1);
-
-                HOperatorSet.MeanImage(gray0, out mean0, 361, 361);
-                HOperatorSet.MeanImage(gray1, out mean1, 361, 361);
-                HOperatorSet.SubImage(gray0, mean0, out imageSub0, 1, 128);
-                HOperatorSet.SubImage(gray1, mean1, out imageSub1, 1, 128);
-
-                double minGray = GrayDiff > 128 ? GrayDiff : 128 + Math.Max(1, GrayDiff);
-                const double maxGray = 255;
-
-                if (DefectPolarityIndex == 0)
-                    HOperatorSet.SubImage(imageSub0, imageSub1, out imageSub, 1, 128);
-                else if (DefectPolarityIndex == 1)
-                    HOperatorSet.SubImage(imageSub1, imageSub0, out imageSub, 1, 128);
-                else
-                    HOperatorSet.AbsDiffImage(imageSub0, imageSub1, out imageSub, 1);
-
-                if (DefectPolarityIndex == 2)
-                    HOperatorSet.Threshold(imageSub, out region, Math.Max(1, GrayDiff > 128 ? GrayDiff - 128 : GrayDiff), 255);
-                else
-                    HOperatorSet.Threshold(imageSub, out region, minGray, maxGray);
-
-                HOperatorSet.ClosingCircle(region, out regionClosing, 2);
-                double openR = NoiceRadius > 0 ? NoiceRadius : 10;
-                HOperatorSet.OpeningCircle(regionClosing, out regionOpening, openR);
-                HOperatorSet.Connection(regionOpening, out connectedRegions);
-
-                HOperatorSet.CountObj(connectedRegions, out HTuple connectedNum);
-                if (connectedNum.I == 0)
-                    return (true, empty);
-
-                double minArea = DefectArea > 0 ? DefectArea : 1;
-                HOperatorSet.SelectShape(connectedRegions, out HObject selectedRegions, "area", "and", minArea, 9999999);
-                HOperatorSet.CountObj(selectedRegions, out HTuple number);
+                ShapeInspectionSettings settings = InspectionMode == 1
+                    ? ShapeSettings ??= new ShapeInspectionSettings() : null;
+                // 每帧生成的裁剪图不是稳定标识；由调用方传入模板原图和裁剪偏移。
+                // 一次性调用未提供原图时不缓存，避免不同模板小图错误复用。
+                HObject defects = templateSource == null
+                    ? ShapeTemplateInspection.Run(image0, image1,
+                        DefectPolarityIndex, GrayDiff, DefectArea, NoiceRadius, settings)
+                    : templateCache.Run(image0, image1,
+                        DefectPolarityIndex, GrayDiff, DefectArea, NoiceRadius, settings,
+                        templateSource, rowOffset, columnOffset);
+                HOperatorSet.CountObj(defects, out HTuple count);
                 empty.Dispose();
-                bool ok = number.Length == 0 || number.I == 0;
-                return (ok, selectedRegions);
+                return (count.I == 0, defects);
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message);
                 return (false, empty);
             }
-            finally
-            {
-                gray0?.Dispose();
-                gray1?.Dispose();
-                mean0?.Dispose();
-                mean1?.Dispose();
-                imageSub0?.Dispose();
-                imageSub1?.Dispose();
-                imageSub?.Dispose();
-                region?.Dispose();
-                regionClosing?.Dispose();
-                regionOpening?.Dispose();
-                connectedRegions?.Dispose();
-                aligned1?.Dispose();
-            }
         }
-
         public void DisplayImageDiffResult(HObject red, MyHSmartWindowControlWPF window)
         {
             if (window?.HalconWindow == null || red == null || !red.IsInitialized())
@@ -226,6 +190,7 @@ namespace MyVision.Models.Structures
 
         void DisposeTemplate()
         {
+            ClearCache();
             if (TemplateImage != null && TemplateImage.IsInitialized())
                 TemplateImage.Dispose();
             TemplateImage = null;

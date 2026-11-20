@@ -42,6 +42,14 @@ namespace MyVision.WorkDialogViewModel
             set { SetProperty(ref currentImageText, value); }
         }
 
+        private string inferenceFolderPath = "";
+        /// <summary>当前用于上一张/下一张推理的图片文件夹。</summary>
+        public string InferenceFolderPath
+        {
+            get { return inferenceFolderPath; }
+            set { SetProperty(ref inferenceFolderPath, value); }
+        }
+
         private string testImageId = "";
         /// <summary>
         /// 文件夹测试用的图片 id，可随时改，不影响窗口上保存的 ImageID。
@@ -57,6 +65,7 @@ namespace MyVision.WorkDialogViewModel
         public DelegateCommand SaveToFolder1Cmd { get; }
         public DelegateCommand SaveToFolder2Cmd { get; }
         public DelegateCommand<string> SelectFolderCmd { get; }
+        public DelegateCommand ChangeInferenceFolderCmd { get; }
 
         List<string> imageFiles = new List<string>();
         int currentIndex = 0;
@@ -70,6 +79,7 @@ namespace MyVision.WorkDialogViewModel
             SaveToFolder1Cmd = new DelegateCommand(() => SaveOriginal(Folder1Path, "文件夹1"));
             SaveToFolder2Cmd = new DelegateCommand(() => SaveOriginal(Folder2Path, "文件夹2"));
             SelectFolderCmd = new DelegateCommand<string>(SelectFolder);
+            ChangeInferenceFolderCmd = new DelegateCommand(ChangeInferenceFolder);
         }
 
         public override void OnDialogClosed()
@@ -84,6 +94,10 @@ namespace MyVision.WorkDialogViewModel
                 LocalizationCellInfo = parameters.GetValue<LocalizationCellInfo>("LocalizationCellInfo");
                 imageFiles = parameters.GetValue<List<string>>("ImageFiles") ?? new List<string>();
                 currentIndex = parameters.GetValue<int>("CurrentIndex");
+                NormalizeCurrentIndex();
+                InferenceFolderPath = imageFiles.Count > 0
+                    ? Path.GetDirectoryName(imageFiles[0]) ?? ""
+                    : "";
                 if (string.IsNullOrWhiteSpace(TestImageId))
                     TestImageId = LocalizationCellInfo?.ImageID ?? "";
                 RefreshCurrentText();
@@ -178,6 +192,51 @@ namespace MyVision.WorkDialogViewModel
             }
         }
 
+        void ChangeInferenceFolder()
+        {
+            try
+            {
+                var dialog = new CommonOpenFileDialog
+                {
+                    IsFolderPicker = true,
+                    Title = "选择推理文件夹"
+                };
+                if (Directory.Exists(InferenceFolderPath))
+                    dialog.InitialDirectory = InferenceFolderPath;
+                if (dialog.ShowDialog() != CommonFileDialogResult.Ok)
+                    return;
+
+                List<string> files = LocalPredictHelper.GetImageFiles(dialog.FileName);
+                if (files.Count == 0)
+                {
+                    MessageBox.Show("该文件夹中没有支持的图片");
+                    return;
+                }
+
+                // 先确认新文件夹的第一张图片能够正常推理；成功后再整体切换列表，
+                // 避免加载失败时把当前窗口留在空列表或错误计数状态。
+                if (!LocalPredictHelper.Run(LocalizationCellInfo, files[0], ref hImage, TestImageId))
+                    return;
+
+                imageFiles = files;
+                currentIndex = 0;
+                InferenceFolderPath = dialog.FileName;
+                RefreshCurrentText();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message);
+            }
+        }
+
+        void NormalizeCurrentIndex()
+        {
+            if (imageFiles.Count == 0)
+                currentIndex = 0;
+            else if (currentIndex < 0 || currentIndex >= imageFiles.Count)
+                currentIndex = 0;
+        }
+
         void RefreshCurrentText()
         {
             if (imageFiles.Count == 0)
@@ -185,6 +244,7 @@ namespace MyVision.WorkDialogViewModel
                 CurrentImageText = "当前没有图片";
                 return;
             }
+            NormalizeCurrentIndex();
             CurrentImageText = $"{Path.GetFileName(imageFiles[currentIndex])}  ({currentIndex + 1}/{imageFiles.Count})";
         }
     }

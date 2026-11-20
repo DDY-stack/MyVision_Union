@@ -12,6 +12,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
@@ -36,17 +37,22 @@ namespace MyVision.Models.Structures
                     _windowControlWPF.HMouseMove -= HSmart_HMouseMove; // 先减掉，防止重复
                 }
                 _windowControlWPF = value;
-                WindowControlWPF.HMouseMove += HSmart_HMouseMove;
+                if (WindowControlWPF != null)
+                    WindowControlWPF.HMouseMove += HSmart_HMouseMove;
             }
         }
         [JsonIgnore]
         public List<RoiInfo> DrawingObjList = new List<RoiInfo>();//窗口的drawingobject的集合
         RoiInfo SelectDrawingObj;//当前操作的drawingobject
+        readonly HashSet<RoiInfo> editingReduceSources = new HashSet<RoiInfo>();
 
         public List<RoiInfo> ReduceRoiList = new List<RoiInfo>();
 
         [JsonIgnore]
         public HObject MyImage = new HObject();
+        private readonly object imageSync = new object();
+        private static readonly NLog.Logger PixelReadLogger = NLog.LogManager.GetCurrentClassLogger();
+        private long lastPixelReadWarning = -5000;
         [JsonIgnore]
         public HTuple MyImageWidth = new HTuple();
         [JsonIgnore]
@@ -113,6 +119,8 @@ namespace MyVision.Models.Structures
         [JsonIgnore]
         public DelegateCommand SaveWorkRegionCmd { get; set; }
         [JsonIgnore]
+        public DelegateCommand DrawReduceRegionCmd { get; set; }
+        [JsonIgnore]
         public DelegateCommand SaveReduceRegionCmd { get; set; }
         [JsonIgnore]
         public DelegateCommand SaveShapeModelCmd { get; set; }
@@ -156,6 +164,7 @@ namespace MyVision.Models.Structures
             DrawRoiCmd = new DelegateCommand<string>(DrawRoi);
             SaveImgCmd = new DelegateCommand(SaveImg);
             SaveWorkRegionCmd = new DelegateCommand(SaveWorkRegion);
+            DrawReduceRegionCmd = new DelegateCommand(DrawReduceRegion);
             SaveReduceRegionCmd = new DelegateCommand(SaveReduceRegion);
             ClearSelectRoiCmd = new DelegateCommand(ClearSelectRoi);
             ClearAllRoiCmd = new DelegateCommand(ClearAllRoi);
@@ -187,15 +196,39 @@ namespace MyVision.Models.Structures
             }
         }
 
+        /// <summary>
+        /// 独立持有当前图像，避免后台换帧释放正在打开参数窗口的图像。
+        /// </summary>
+        public HObject CopyCurrentImage()
+        {
+            lock (imageSync)
+            {
+                if (MyImage == null || !MyImage.IsInitialized())
+                    return new HObject();
+                HOperatorSet.CountObj(MyImage, out HTuple count);
+                using (count)
+                {
+                    if (count.I != 1)
+                        return new HObject();
+                }
+                HOperatorSet.CopyObj(MyImage, out HObject snapshot, 1, 1);
+                return snapshot;
+            }
+        }
+
         public bool ShowImage(HObject image)
         {
             if(image != null && image.IsInitialized())
             {
                 ClearAll();
-                MyImage.Dispose();
-                HOperatorSet.CopyImage(image, out MyImage);
-                HOperatorSet.DispObj(MyImage, WindowControlWPF.HalconWindow);
-                HOperatorSet.GetImageSize(MyImage, out MyImageWidth, out MyImageHeight);
+                lock (imageSync)
+                {
+                    HOperatorSet.CopyImage(image, out HObject nextImage);
+                    MyImage?.Dispose();
+                    MyImage = nextImage;
+                    HOperatorSet.DispObj(MyImage, WindowControlWPF.HalconWindow);
+                    HOperatorSet.GetImageSize(MyImage, out MyImageWidth, out MyImageHeight);
+                }
                 return true;
             }
             else
@@ -271,6 +304,7 @@ namespace MyVision.Models.Structures
                 drawingObj.OnSelect(OnSelectCallback);
                 DrawingObjList.Add(roiInfo);
                 WindowControlWPF.HalconWindow.AttachDrawingObjectToWindow(roiInfo.DrawingObject);
+                SelectDrawingObj = roiInfo;
                 
             }
             catch (Exception e)
@@ -374,65 +408,44 @@ namespace MyVision.Models.Structures
                 MessageBox.Show(e.Message);
             }
         }
+        public void DrawReduceRegion()
+        {
+            try
+            {
+                if (ReduceRoiList == null || ReduceRoiList.Count == 0)
+                {
+                    MessageBox.Show("当前无屏蔽区域");
+                    return;
+                }
+                // 几何区域交给 DrawingObject 显示，避免拖动后留下旧位置的静态轮廓。
+                DisplayReduceRegions(paintedOnly: true);
+                foreach (var roi in ReduceRoiList.Where(roi => !roi.HasPaintedRegion))
+                    AttachReduceRoi(roi);
+            }
+            catch (Exception e)
+            {
+                MessageBox.Show(e.Message);
+            }
+        }
+
         public void SaveReduceRegion()
         {
             try
             {
-                if (DrawingObjList.Count != 0)
+                if (DrawingObjList.Any(roi => roi.IsReduce) || editingReduceSources.Count > 0)
                 {
+                    // 几何 ROI 保存时保留已涂抹的像素区域。
+                    var updated = GetReduceRoisForEditing();
                     ReduceRoiList.Clear();
-                    for (int i = 0; i < DrawingObjList.Count; i++)
-                    {
-                        if (DrawingObjList[i].IsReduce)
-                        {
-                            var type = DrawingObjList[i].DrawingObject.GetDrawingObjectParams("type");
-                            RoiInfo roiInfo = new RoiInfo() { };
-                            switch (type.S)
-                            {
-                                case "rectangle1":
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row1"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column1"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row2"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column2"));
-                                    roiInfo.RoiType = HDrawingObjectType.RECTANGLE1;
-                                    break;
-
-                                case "rectangle2":
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("phi"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("length1"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("length2"));
-                                    roiInfo.RoiType = HDrawingObjectType.RECTANGLE2;
-                                    break;
-
-                                case "circle":
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("radius"));
-                                    roiInfo.RoiType = HDrawingObjectType.CIRCLE;
-                                    break;
-
-                                case "ellipse":
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("phi"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("radius1"));
-                                    roiInfo.RoiData.Add(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("radius2"));
-                                    roiInfo.RoiType = HDrawingObjectType.ELLIPSE;
-                                    break;
-
-                                case "xld":
-                                    roiInfo.RoiData.AddRange(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("row").DArr);
-                                    roiInfo.RoiData.AddRange(DrawingObjList[i].DrawingObject.GetDrawingObjectParams("column").DArr);
-                                    roiInfo.RoiType = HDrawingObjectType.XLD_CONTOUR;
-                                    break;
-                            }
-                            ReduceRoiList.Add(roiInfo);
-                        }
-                    }
+                    ReduceRoiList.AddRange(updated);
                     MessageBox.Show("屏蔽区域保存成功");
-                    ClearAllRoi();
+                    ClearReduceDrawingObjects();
+                    DisplayReduceRegions();
+                }
+                else if (ReduceRoiList.Any(roi => roi.HasPaintedRegion))
+                {
+                    // 涂抹窗口确定后已保存，不能因没有 DrawingObject 而删除它。
+                    MessageBox.Show("涂抹屏蔽区域已保存");
                 }
                 else
                 {
@@ -448,19 +461,87 @@ namespace MyVision.Models.Structures
                 MessageBox.Show(e.Message);
             }
         }
+
+        public List<RoiInfo> GetReduceRoisForEditing()
+        {
+            var drawingRois = DrawingObjList.Where(roi => roi.IsReduce).ToList();
+            // 尚未挂到窗口修改的旧区域仍需保留；已挂载的区域由当前 DrawingObject 替代。
+            var result = ReduceRoiList.Where(roi => !editingReduceSources.Contains(roi)).ToList();
+            foreach (var drawingRoi in drawingRois)
+            {
+                if (!RoiInfo.TryFromDrawingObject(drawingRoi.DrawingObject, out var roi))
+                    throw new InvalidOperationException("不支持的屏蔽 ROI 类型。");
+                roi.IsReduce = true;
+                result.Add(roi);
+            }
+            return result;
+        }
+
+        public void ClearReduceDrawingObjects()
+        {
+            foreach (var roi in DrawingObjList.Where(roi => roi.IsReduce).ToList())
+            {
+                roi.DrawingObject?.ClearDrawingObject();
+                roi.DrawingObject?.Dispose();
+                DrawingObjList.Remove(roi);
+                if (ReferenceEquals(SelectDrawingObj, roi))
+                    SelectDrawingObj = null;
+            }
+            editingReduceSources.Clear();
+        }
+
+        public void DisplayReduceRegions(bool paintedOnly = false)
+        {
+            var window = WindowControlWPF?.HalconWindow;
+            if (window == null || MyImage == null || !MyImage.IsInitialized())
+                return;
+            window.ClearWindow();
+            window.DispObj(MyImage);
+            var rois = paintedOnly ? ReduceRoiList.Where(roi => roi.HasPaintedRegion).ToList() : ReduceRoiList;
+            if (rois.Count == 0)
+                return;
+            using var region = new RegionInfo().UnionRegion(rois);
+            window.SetColor("blue");
+            window.SetDraw("margin");
+            window.DispObj(region);
+        }
         public void ClearSelectRoi()
         {
             try
             {
-                int index = DrawingObjList.IndexOf(SelectDrawingObj);
-                DrawingObjList[index].DrawingObject.ClearDrawingObject();
-                DrawingObjList[index].DrawingObject.Dispose();
-                DrawingObjList.RemoveAt(index);
+                var target = ResolveCurrentRoi();
+                if (target == null)
+                {
+                    MessageBox.Show("请先选中要删除的ROI");
+                    return;
+                }
+                DrawingObjList.Remove(target);
+                SelectDrawingObj = null;
+                if (target.DrawingObject != null)
+                {
+                    target.DrawingObject.ClearDrawingObject();
+                    target.DrawingObject.Dispose();
+                }
             }
             catch (Exception e)
             {
                 MessageBox.Show(e.Message);
             }
+        }
+
+        RoiInfo ResolveCurrentRoi()
+        {
+            if (SelectDrawingObj != null && DrawingObjList.Contains(SelectDrawingObj))
+                return SelectDrawingObj;
+            if (SelectDrawingObj?.DrawingObject != null)
+            {
+                var byId = FindRoi(SelectDrawingObj.DrawingObject);
+                if (byId != null)
+                    return byId;
+            }
+            if (DrawingObjList.Count == 1)
+                return DrawingObjList[0];
+            return null;
         }
 
         /// <summary>
@@ -496,6 +577,16 @@ namespace MyVision.Models.Structures
         /// </summary>
         public void AttachReduceRoi(RoiInfo source)
         {
+            if (WindowControlWPF?.HalconWindow == null)
+                throw new InvalidOperationException("Halcon 窗口未初始化。");
+            if (source?.HasPaintedRegion == true)
+            {
+                using var region = source.CreatePaintedRegion();
+                WindowControlWPF.HalconWindow.SetColor("blue");
+                WindowControlWPF.HalconWindow.SetDraw("margin");
+                WindowControlWPF.HalconWindow.DispObj(region);
+                return;
+            }
             AttachRoi(source, true);
         }
 
@@ -505,6 +596,8 @@ namespace MyVision.Models.Structures
                 throw new InvalidOperationException("Halcon 窗口未初始化。");
             if (source == null)
                 return;
+            if (isReduce && editingReduceSources.Contains(source))
+                return;
             HDrawingObject drawingObj = source.CreateDrawingObject();
             if (isReduce)
                 drawingObj.SetDrawingObjectParams("color", "blue");
@@ -513,6 +606,8 @@ namespace MyVision.Models.Structures
             DrawingObjList.Add(roiInfo);
             WindowControlWPF.HalconWindow.AttachDrawingObjectToWindow(drawingObj);
             SelectDrawingObj = roiInfo;
+            if (isReduce)
+                editingReduceSources.Add(source);
         }
 
         /// <summary>
@@ -564,7 +659,8 @@ namespace MyVision.Models.Structures
                     DrawingObjList[i].DrawingObject.Dispose();
                 }
                 DrawingObjList.Clear();
-
+                editingReduceSources.Clear();
+                SelectDrawingObj = null;
             }
             catch (Exception e)
             {
@@ -581,6 +677,8 @@ namespace MyVision.Models.Structures
                     DrawingObjList[i].DrawingObject.Dispose();
                 }
                 DrawingObjList.Clear();
+                editingReduceSources.Clear();
+                SelectDrawingObj = null;
                 WindowControlWPF.HalconWindow.DetachBackgroundFromWindow();
                 WindowControlWPF.HalconWindow.ClearWindow();
             }
@@ -596,38 +694,111 @@ namespace MyVision.Models.Structures
 
         public void OnSelectCallback(HDrawingObject drawid, HWindow window, string type)
         {
-            SelectDrawingObj = DrawingObjList.Find(obj => obj.DrawingObject.ID.Equals(drawid.ID));
+            SelectDrawingObj = FindRoi(drawid);
+        }
+
+        RoiInfo FindRoi(HDrawingObject drawing)
+        {
+            if (drawing == null)
+                return null;
+            foreach (var obj in DrawingObjList)
+            {
+                if (obj?.DrawingObject == null)
+                    continue;
+                if (ReferenceEquals(obj.DrawingObject, drawing) || SameDrawingId(obj.DrawingObject, drawing))
+                    return obj;
+            }
+            return null;
+        }
+
+        static bool SameDrawingId(HDrawingObject a, HDrawingObject b)
+        {
+            try
+            {
+                return a != null && b != null && a.ID == b.ID;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 鼠标像素读取使用同一帧的独立引用和尺寸，后台换帧不会释放读取中的图像。
+        /// 无有效像素时跳过显示更新，HALCON 异常只在此显示边界记录和处理。
+        /// </summary>
+        public bool TryReadPixelColor(double row, double column, out int red, out int green, out int blue)
+        {
+            red = green = blue = 0;
+            if (!double.IsFinite(row) || !double.IsFinite(column) || row < 0 || column < 0)
+                return false;
+            try
+            {
+                using HObject image = CopyCurrentImage();
+                if (!image.IsInitialized())
+                    return false;
+
+                HOperatorSet.GetImageSize(image, out HTuple width, out HTuple height);
+                using (width)
+                using (height)
+                {
+                    if (width.Length != 1 || height.Length != 1 || row >= height.I || column >= width.I)
+                        return false;
+                }
+
+                double pixelRow = Math.Floor(row);
+                double pixelCol = Math.Floor(column);
+                HOperatorSet.GetDomain(image, out HObject domain);
+                using (domain)
+                {
+                    HOperatorSet.TestRegionPoint(domain, pixelRow, pixelCol, out HTuple inside);
+                    using (inside)
+                    {
+                        if (inside.Length == 0 || inside.I == 0)
+                            return false;
+                    }
+                }
+                HOperatorSet.CountChannels(image, out HTuple channelNum);
+                using (channelNum)
+                {
+                    HOperatorSet.GetGrayval(image, pixelRow, pixelCol, out HTuple grayVal);
+                    using (grayVal)
+                    {
+                        if (grayVal.Length == 0 || (channelNum.I == 3 && grayVal.Length != 3))
+                            return false;
+                        int r = grayVal[0].I;
+                        int g = channelNum.I == 3 ? grayVal[1].I : r;
+                        int b = channelNum.I == 3 ? grayVal[2].I : r;
+                        red = r;
+                        green = g;
+                        blue = b;
+                        return true;
+                    }
+                }
+            }
+            catch (HalconException ex)
+            {
+                long now = Environment.TickCount64;
+                long previous = Interlocked.Read(ref lastPixelReadWarning);
+                if (now - previous >= 5000
+                    && Interlocked.CompareExchange(ref lastPixelReadWarning, now, previous) == previous)
+                    PixelReadLogger.Warn(ex, "读取窗口像素失败，已跳过本次鼠标显示更新。");
+                return false;
+            }
         }
 
         private void HSmart_HMouseMove(object sender, HSmartWindowControlWPF.HMouseEventArgsWPF e)
         {
             mouseCurCol = e.Column;
             mouseCurRow = e.Row;
-
             ShowRow = mouseCurRow.ToString("F0");
             ShowCol = mouseCurCol.ToString("F0");
-            if (MyImage.IsInitialized() && MyImage != null && mouseCurCol >= 0 && mouseCurRow >= 0 && mouseCurCol <= MyImageWidth && mouseCurRow <= MyImageHeight)
+
+            if (TryReadPixelColor(mouseCurRow, mouseCurCol, out int red, out int green, out int blue))
             {
-                HOperatorSet.CountChannels(MyImage, out HTuple channelNum);
-                if ((int)channelNum == 3)
-                {
-                    HOperatorSet.AccessChannel(MyImage, out HObject redChannel, 1);
-                    HOperatorSet.AccessChannel(MyImage, out HObject greenChannel, 2);
-                    HOperatorSet.AccessChannel(MyImage, out HObject blueChannel, 3);
-
-                    HOperatorSet.GetGrayval(redChannel, mouseCurRow, mouseCurCol, out HTuple grayValRed);
-                    HOperatorSet.GetGrayval(greenChannel, mouseCurRow, mouseCurCol, out HTuple grayValGreen);
-                    HOperatorSet.GetGrayval(blueChannel, mouseCurRow, mouseCurCol, out HTuple grayValBlue);
-
-                    ShowR = grayValRed;
-                    ShowG = grayValGreen;
-                    ShowB = grayValBlue;
-                }
-                else
-                {
-                    HOperatorSet.GetGrayval(MyImage, mouseCurRow, mouseCurCol, out HTuple grayVal);
-                    ShowR = ShowG = ShowB = grayVal;
-                }
+                ShowR = red;
+                ShowG = green;
+                ShowB = blue;
             }
         }
     }
