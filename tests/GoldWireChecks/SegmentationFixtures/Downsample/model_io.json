@@ -1,0 +1,26 @@
+{
+  "model_file": "tile.onnx",
+  "input": {
+    "name": "image"
+  },
+  "output": {
+    "name": "foreground_probability"
+  },
+  "tile_size": 31,
+  "network_size": 17,
+  "overlap": 19,
+  "threshold": 0.5,
+  "preprocessing": {
+    "scale_divisor": 255,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  }
+}

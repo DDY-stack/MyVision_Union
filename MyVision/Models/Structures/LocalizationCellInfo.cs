@@ -22,6 +22,13 @@ namespace MyVision.Models.Structures
 {
     public class LocalizationCellInfo : BindableBase
     {
+        private bool isSelected;
+        [JsonIgnore]
+        public bool IsSelected
+        {
+            get => isSelected;
+            internal set => SetProperty(ref isSelected, value);
+        }
 
         private string cellName = "";
         /// <summary>
@@ -51,26 +58,6 @@ namespace MyVision.Models.Structures
         {
             get { return isRun; }
             set { SetProperty(ref isRun, value); }
-        }
-
-        private CameraInfo _CameraInfo = new CameraInfo();
-        /// <summary>
-        /// 相机类
-        /// </summary>
-        public CameraInfo CameraInfo
-        {
-            get { return _CameraInfo; }
-            set { SetProperty(ref _CameraInfo, value); }
-        }
-
-        private LightInfo _LightInfo = new LightInfo();
-        /// <summary>
-        /// 光源类
-        /// </summary>
-        public LightInfo LightInfo
-        {
-            get { return _LightInfo; }
-            set { SetProperty(ref _LightInfo, value); }
         }
 
         private ProcessInfo _ProcessInfo = new ProcessInfo();
@@ -253,15 +240,14 @@ namespace MyVision.Models.Structures
         {
             foreach (var region in HalconWindowInfo.Regions)
             {
-                region.Init(ProcessInfo);
+                region.Init();
             }
         }
 
         public bool Run(ImageInfo imageInfo)
         {
             Stopwatch stopwatch = Stopwatch.StartNew();
-            HObject RunImage=new HObject();
-            HOperatorSet.CopyImage(imageInfo.Image, out RunImage);
+            HOperatorSet.CopyImage(imageInfo.Image, out HObject RunImage);
             //定位裁剪
             if (ProcessInfo.IsPosition)
             {
@@ -286,198 +272,135 @@ namespace MyVision.Models.Structures
                 }
             }
             //界面显示
-            if (!HalconWindowInfo.ShowImage(RunImage)) { return false; }
+            if (!HalconWindowInfo.ShowImage(RunImage))
+            {
+                RunImage.Dispose();
+                return false;
+            }
 
             var halconWindow = new object();
             var halconImageLock = new object();
             var regionResults = new ConcurrentDictionary<RegionInfo, bool>();
             var drawResults = new ConcurrentBag<(DeepLearningInfo DeepLearning, List<OnnxResult> Datas)>();
             var matchDraws = new ConcurrentBag<(TemplateMatchingInfo Info, TemplateMatchResult Result)>();
+            var wireDraws = new ConcurrentBag<(GoldWireOverlay Overlay, int Row, int Column)>();
+            var gxDraws = new ConcurrentBag<(GuangxunInspectionResult Result, int Row, int Column)>();
 
-            bool ShouldRunForImage(RegionInfo r)
+            var runRegions = HalconWindowInfo.Regions
+                .Where(r => r != null && r.IsRun && r.ImageId?.Contains(imageInfo.key) == true)
+                .ToList();
+            Parallel.ForEach(runRegions, regionInfo =>
             {
-                if (r == null || !r.IsRun)
-                    return false;
-                if (imageInfo?.BnCycle != null)
-                    return r.ModeIndex == 2 && imageInfo.BnCycle.ContainsRegion(r.RegionKey);
-                return r.ImageId != null && imageInfo?.key != null && r.ImageId.Contains(imageInfo.key);
-            }
-
-            var runRegions = HalconWindowInfo?.Regions?.Where(ShouldRunForImage).ToList()
-                ?? new List<RegionInfo>();
-            Parallel.ForEach(
-                runRegions,
-                regionInfo =>
+                HObject imagePart = null;
+                try
                 {
-                    HObject imagePart = null;
-                    try
+                    if (!RegionInfo.ToolNames.ContainsKey(regionInfo.ModeIndex))
                     {
-                        lock (halconImageLock)
-                        {
-                            imagePart = regionInfo.GetImagePart(RunImage);
-                        }
-                        if (regionInfo.ModeIndex == 0)//采集图片
-                        {
-                            lock (regionInfo)
-                            {
-                                regionInfo.SaveImagePart(imagePart, imageInfo.key);
-                            }
-                            regionResults[regionInfo] = true;
-                        }
-                        else if (regionInfo.ModeIndex == 1 || regionInfo.ModeIndex == 5)//模型推理 / AI抓边
-                        {
-                            var deepLearning = regionInfo.DeepLearningInfo;
-                            var datas = regionInfo.RunDeepLearning(imagePart, ProcessInfo.PixelResolution);
-                            lock (halconWindow)
-                            {
-                                deepLearning.DisplayYoloResult(
-                                    datas,
-                                    HalconWindowInfo.WindowControlWPF,
-                                    RunImage,
-                                    regionInfo.X1,
-                                    regionInfo.Y1);
-                            }
-                            if (deepLearning.IsClassification)
-                            {
-                                regionResults[regionInfo] = datas.Count > 0 && deepLearning.IsClassificationOk(datas[0]);
-                            }
-                            else if (regionInfo.IsGrabEdge || deepLearning.AlgorithmIndex == 3)
-                            {
-                                regionResults[regionInfo] = true;
-                            }
-                            else
-                            {
-                                regionResults[regionInfo] = datas.Count == 0;
-                            }
-                            drawResults.Add((deepLearning, datas));
-                        }
-                        else if (regionInfo.ModeIndex == 2)//模板匹配
-                        {
-                            TemplateMatchResult matchResult = null;
-                            bool queued = false;
-                            try
-                            {
-                                lock (halconImageLock)
-                                {
-                                    matchResult = regionInfo.RunTemplateMatching(imagePart);
-                                }
-                                matchResult.ShiftToFullImage(regionInfo.Y1, regionInfo.X1);
-                                lock (halconWindow)
-                                {
-                                    regionInfo.TemplateMatchingInfo.Display(
-                                        matchResult,
-                                        HalconWindowInfo.WindowControlWPF);
-                                }
-                                regionResults[regionInfo] = matchResult.IsOk;
-                                matchDraws.Add((regionInfo.TemplateMatchingInfo, matchResult));
-                                queued = true;
-                                string writeLog = imageInfo.BnCycle == null
-                                    ? regionInfo.TemplateMatchingInfo.WriteMatchResultToModbus(matchResult) : "";
-                                if (!string.IsNullOrWhiteSpace(writeLog))
-                                    UiLog.Post($"{regionInfo.Name} {writeLog}");
-                            }
-                            catch
-                            {
-                                if (!queued)
-                                    matchResult?.DisposeDefects();
-                                regionResults[regionInfo] = false;
-                                string ngLog = imageInfo.BnCycle == null
-                                    ? regionInfo.TemplateMatchingInfo.WriteMatchResultToModbus(matchResult, error: true) : "";
-                                if (!string.IsNullOrWhiteSpace(ngLog))
-                                    UiLog.Post($"{regionInfo.Name} {ngLog}");
-                            }
-                        }
-                        else if (regionInfo.ModeIndex == 3)//脚本函数
-                        {
-                            var (result, green, red, blue) = regionInfo.RunHdevProcedure(imagePart);
-                            regionResults[regionInfo] = result;
-                            regionInfo.HdevProcedureInfo.DisplayHDevProcedureResult(green, red, blue, HalconWindowInfo.WindowControlWPF);
-                        }
-                        else if (regionInfo.ModeIndex == 4)//图像差分
-                        {
-                            if (regionInfo.ImageDiffInfo.TemplateImage == null
-                                || !regionInfo.ImageDiffInfo.TemplateImage.IsInitialized())
-                            {
-                                regionInfo.ImageDiffInfo.Init(ProcessInfo);
-                            }
-                            var (result, red) = regionInfo.RunImageDiff(imagePart);
-                            regionResults[regionInfo] = result;
-                            lock (halconWindow)
-                            {
-                                regionInfo.ImageDiffInfo.DisplayImageDiffResult(red, HalconWindowInfo.WindowControlWPF);
-                            }
-                            red?.Dispose();
-                        }
-
-                        if (ProcessInfo.IsSaveNgImagePart
-                            && regionResults.TryGetValue(regionInfo, out bool regionOk)
-                            && !regionOk)
-                        {
-                            SaveNgImagePart(RunImage, regionInfo, imageInfo.key);
-                        }
-                    }
-                    catch
-                    {
+                        UiLog.Post($"{CellName} / {regionInfo.Name} 的视觉工具已移除，请重新配置。");
                         regionResults[regionInfo] = false;
+                        return;
                     }
-                    finally
+                    int cropRow = 0, cropColumn = 0;
+                    bool guangxun = GuangxunToolInfo.Supports(regionInfo.ModeIndex);
+                    lock (halconImageLock)
                     {
-                        try { imagePart?.Dispose(); }
-                        finally
+                        if (regionInfo.ModeIndex == GoldWireInfo.ToolId || guangxun)
                         {
-                            if (imageInfo.BnCycle != null)
-                                imageInfo.BnCycle.ReportResult(regionInfo.RegionKey,
-                                    regionResults.TryGetValue(regionInfo, out bool ok) && ok);
+                            using var crop = regionInfo.GetConfigurationImage(RunImage, out var origin);
+                            imagePart = guangxun ? regionInfo.GetGuangxunInput(crop) : regionInfo.GetGoldWirePreviewImage(crop);
+                            (cropRow, cropColumn) = (origin.Row, origin.Column);
                         }
-                    }
-                });
-            if (runRegions.Any(r => r.IsGrabEdge))
-                FlushGrabEdgeTimingLogs(ShouldRunForImage);
-            List<bool> result = new List<bool>();
-            foreach (var regionInfo in runRegions)
-            {
-                if (ShouldRunForImage(regionInfo))
-                {
-                    if (!regionResults.TryGetValue(regionInfo, out bool ok))
-                        ok = false;
-                    result.Add(ok);
-                }
-            }
-
-            if (imageInfo.Style == 100)
-            {
-                imageInfo.PosePoints = new List<PosePointDto>();
-                HOperatorSet.GetImageSize(RunImage, out _, out HTuple runH);
-                float imageH = runH.I;
-                foreach (var regionInfo in HalconWindowInfo.Regions.Where(ShouldRunForImage).OrderBy(r => r.Index))
-                {
-                    var match = drawResults.FirstOrDefault(t => ReferenceEquals(t.DeepLearning, regionInfo.DeepLearningInfo));
-                    if (match.Datas == null)
-                        continue;
-                    foreach (var data in match.Datas)
-                    {
-                        if (data.pose == null)
-                            continue;
-                        IEnumerable<(int Index, Pose Point)> points;
-                        if (regionInfo.DeepLearningInfo.OnnxModel is VitPose vit)
-                            points = vit.SelectPoints(data.pose);
                         else
-                            points = data.pose.Select((p, i) => (Index: i + 1, Point: p));
-                        foreach (var (_, p) in points)
+                            imagePart = regionInfo.GetImagePart(RunImage);
+                    }
+                    if (guangxun)
+                    {
+                        var result = regionInfo.GuangxunInfo.Inspect(regionInfo.ModeIndex, imagePart);
+                        regionResults[regionInfo] = result.IsOk;
+                        gxDraws.Add((result, cropRow, cropColumn));
+                        lock (halconWindow)
+                            result.Display(HalconWindowInfo.WindowControlWPF.HalconWindow, cropRow, cropColumn);
+                    }
+                    else if (regionInfo.ModeIndex == GoldWireInfo.ToolId)
+                    {
+                        using var result = regionInfo.GoldWireInfo.Inspect(imagePart);
+                        regionResults[regionInfo] = result.IsOk;
+                        wireDraws.Add((result.Overlay, cropRow, cropColumn));
+                        lock (halconWindow)
+                            result.Display(HalconWindowInfo.WindowControlWPF.HalconWindow, cropRow, cropColumn);
+                    }
+                    else if (regionInfo.ModeIndex == 1)
+                    {
+                        var deepLearning = regionInfo.DeepLearningInfo;
+                        var datas = regionInfo.RunDeepLearning(imagePart, ProcessInfo.PixelResolution);
+                        lock (halconWindow)
                         {
-                            imageInfo.PosePoints.Add(new PosePointDto
+                            deepLearning.DisplayYoloResult(
+                                datas,
+                                HalconWindowInfo.WindowControlWPF,
+                                RunImage,
+                                regionInfo.X1,
+                                regionInfo.Y1);
+                        }
+                        if (deepLearning.IsClassification)
+                        {
+                            regionResults[regionInfo] = datas.Count > 0 && deepLearning.IsClassificationOk(datas[0]);
+                        }
+                        else
+                        {
+                            regionResults[regionInfo] = datas.Count == 0;
+                        }
+                        drawResults.Add((deepLearning, datas));
+                    }
+                    else // 模板匹配
+                    {
+                        TemplateMatchResult matchResult = null;
+                        try
+                        {
+                            lock (halconImageLock)
                             {
-                                x = p.X,
-                                y = imageH - 1 - p.Y
-                            });
+                                matchResult = regionInfo.RunTemplateMatching(imagePart);
+                            }
+                            matchResult.ShiftToFullImage(regionInfo.Y1, regionInfo.X1);
+                            lock (halconWindow)
+                            {
+                                regionInfo.TemplateMatchingInfo.Display(
+                                    matchResult,
+                                    HalconWindowInfo.WindowControlWPF);
+                            }
+                            regionResults[regionInfo] = matchResult.IsOk;
+                            matchDraws.Add((regionInfo.TemplateMatchingInfo, matchResult));
+                        }
+                        catch
+                        {
+                            matchResult?.DisposeDefects();
+                            regionResults[regionInfo] = false;
                         }
                     }
-                }
-            }
 
+                    if (ProcessInfo.IsSaveNgImagePart
+                        && regionResults.TryGetValue(regionInfo, out bool regionOk)
+                        && !regionOk)
+                    {
+                        SaveNgImagePart(RunImage, regionInfo, imageInfo.key);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    regionResults[regionInfo] = false;
+                    if (regionInfo.ModeIndex == GoldWireInfo.ToolId)
+                        UiLog.Post($"{CellName} / {regionInfo.Name} 金线检测失败：{ex.Message}");
+                    else if (GuangxunToolInfo.Supports(regionInfo.ModeIndex))
+                        UiLog.Post($"{CellName} / {regionInfo.Name} {RegionInfo.ToolNames[regionInfo.ModeIndex]}执行失败：{ex.Message}");
+                }
+                finally
+                {
+                    imagePart?.Dispose();
+                }
+            });
             stopwatch.Stop();
             RunningDuration = $"{stopwatch.ElapsedMilliseconds}ms";
-            bool allOk = result.All(b => b);
+            bool allOk = runRegions.Count > 0 && runRegions.All(r => regionResults.TryGetValue(r, out bool ok) && ok);
             lock (halconWindow)
             {
                 if (allOk)
@@ -493,7 +416,7 @@ namespace MyVision.Models.Structures
             }
             try
             {
-                SaveRunImages(RunImage, imageInfo, allOk, drawResults, matchDraws);
+                SaveRunImages(RunImage, imageInfo, allOk, drawResults, matchDraws, wireDraws, gxDraws);
             }
             finally
             {
@@ -504,38 +427,11 @@ namespace MyVision.Models.Structures
             return allOk;
         }
 
-        void FlushGrabEdgeTimingLogs(Func<RegionInfo, bool> shouldRun)
-        {
-            var regions = HalconWindowInfo?.Regions;
-            if (regions == null || shouldRun == null)
-                return;
-            foreach (var regionInfo in regions)
-            {
-                if (regionInfo == null || !regionInfo.IsGrabEdge || regionInfo.DeepLearningInfo?.OnnxModel == null)
-                    continue;
-                try
-                {
-                    if (!shouldRun(regionInfo))
-                        continue;
-                }
-                catch
-                {
-                    continue;
-                }
-                IEnumerable<string> lines = null;
-                if (regionInfo.DeepLearningInfo.OnnxModel is HrnetCurveHeatmap hrnet)
-                    lines = hrnet.LastTimingLogs;
-                else if (regionInfo.DeepLearningInfo.OnnxModel is VitPose vit)
-                    lines = vit.LastTimingLogs;
-                if (lines == null || !lines.Any())
-                    continue;
-                UiLog.Post($"{regionInfo.Name} {string.Join(" | ", lines)}");
-            }
-        }
-
         void SaveRunImages(HObject runImage, ImageInfo imageInfo, bool allOk,
             IEnumerable<(DeepLearningInfo DeepLearning, List<OnnxResult> Datas)> drawResults,
-            IEnumerable<(TemplateMatchingInfo Info, TemplateMatchResult Result)> matchDraws = null)
+            IEnumerable<(TemplateMatchingInfo Info, TemplateMatchResult Result)> matchDraws = null,
+            IEnumerable<(GoldWireOverlay Overlay, int Row, int Column)> wireDraws = null,
+            IEnumerable<(GuangxunInspectionResult Result, int Row, int Column)> gxDraws = null)
         {
             bool saveRaw = allOk ? ProcessInfo.IsSaveOKImage : ProcessInfo.IsSaveNGImage;
             bool saveResult = allOk ? ProcessInfo.IsSaveOKResult : ProcessInfo.IsSaveNGResult;
@@ -630,7 +526,6 @@ namespace MyVision.Models.Structures
                         var boxColor = BgrFromHex(sys.BackgroundColor, new Scalar(196, 196, 196));
                         var textColor = BgrFromHex(sys.ForegroundColor, new Scalar(26, 26, 26));
                         var maskColor = new Scalar(0, 165, 255);
-                        var grabEdgeColor = new Scalar(0, 165, 255);
                         double labelScale = Math.Max(0.4, sys.LabelsSize / 22.0);
                         int labelThickness = sys.LabelsSize >= 24 ? 2 : 1;
                         const int resultInset = 10;
@@ -652,20 +547,6 @@ namespace MyVision.Models.Structures
                                         ? new Scalar(0, 128, 0) : new Scalar(0, 0, 255);
                                     DrawBoxedText(canvas, message, labelLeft, labelTop,
                                         new Scalar(255, 255, 255), statusColor, labelScale, labelThickness, allowUnicode: true);
-                                    continue;
-                                }
-                                if (deepLearning.IsGrabEdgeAlgorithm)
-                                {
-                                    foreach (var (index, point) in deepLearning.SelectGrabEdgePoints(data.pose))
-                                    {
-                                        if (point.X < 0 || point.X >= width || point.Y < 0 || point.Y >= height)
-                                            continue;
-                                        int x = (int)Math.Round(point.X);
-                                        int y = (int)Math.Round(point.Y);
-                                        if (x >= 0 && x < width && y >= 0 && y < height)
-                                            Cv2.Circle(canvas, new OpenCvSharp.Point(x, y), 2, grabEdgeColor, -1);
-                                        DrawBoxedText(canvas, index.ToString(), x + 2, y - 4, textColor, boxColor, labelScale, labelThickness);
-                                    }
                                     continue;
                                 }
                                 if (data.basic.Label < 0 || data.basic.Label >= deepLearning.LabelInfoList.Count)
@@ -698,7 +579,6 @@ namespace MyVision.Models.Structures
                                     }
                                 }
                                 Cv2.Rectangle(canvas, new OpenCvSharp.Point(x1, y1), new OpenCvSharp.Point(x2, y2), boxColor, 2);
-                                BeautyNeedleInspector.DrawMeasurement(canvas, data.NeedleMeasurement);
                                 string label = deepLearning.BuildResultLabelMessage(data, asciiMeasurement: true);
                                 int textTop = sys.LabelsPosition == 1 ? y2 : y1;
                                 DrawBoxedText(canvas, label, x1, textTop, textColor, boxColor, labelScale, labelThickness);
@@ -729,6 +609,12 @@ namespace MyVision.Models.Structures
                                 }
                             }
                         }
+                        if (wireDraws != null)
+                            foreach (var (overlay, row, column) in wireDraws)
+                                overlay.Draw(canvas, row, column);
+                        if (gxDraws != null)
+                            foreach (var (result, row, column) in gxDraws)
+                                result.Draw(canvas, row, column);
                         var resultBox = allOk ? new Scalar(0, 255, 0) : new Scalar(0, 0, 255);
                         DrawBoxedText(canvas, okng, resultInset, resultInset, new Scalar(255, 255, 255), resultBox, resultScale, 2);
                         Cv2.ImWrite(filePath, canvas);
@@ -933,7 +819,7 @@ namespace MyVision.Models.Structures
             }
         }
 
-        static void DrawBoxedText(Mat image, string text, int left, int top, Scalar textColor, Scalar boxColor,
+        internal static void DrawBoxedText(Mat image, string text, int left, int top, Scalar textColor, Scalar boxColor,
             double scale, int thickness, bool allowUnicode = false)
         {
             if (image == null || image.Empty() || string.IsNullOrEmpty(text))

@@ -1,10 +1,7 @@
 ﻿using HalconDotNet;
 using Prism.Mvvm;
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Text;
+using System.Linq;
 using System.Text.Json.Serialization;
 using System.Windows;
 
@@ -38,12 +35,15 @@ namespace Models.Structures
         public HDevProgramInfo() { }
         public void Load(string hdevPath)
         {
-            Program = new(hdevPath);
-            PositionScriptPath = hdevPath;
+            var program = new HDevProgram(hdevPath);
+            using var localProcedures = program.GetLocalProcedureNames();
+            var names = localProcedures.SArr;
             Application.Current.Dispatcher.Invoke(() =>
             {
-                ProcedureNames.Clear();
-                ProcedureNames.AddRange(Program.GetLocalProcedureNames().SArr);
+                Program = program;
+                PositionScriptPath = hdevPath;
+                if (ProcedureNames == null || !ProcedureNames.SequenceEqual(names))
+                    ProcedureNames = new ObservableCollection<string>(names);
             });
         }
     }

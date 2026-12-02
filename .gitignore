@@ -361,3 +361,17 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Local reconstruction drafts.
+/_orig_imagediff_reconstructed.cs
+/_orig_imagediff_write.txt
+__pycache__/
+
+# Vendor distribution and original model archive. Keep the source and the
+# Hugging Face weights copied by MyVision.csproj for offline training.
+/资料/光讯软件_源码与EXE_20261201/app/*
+!/资料/光讯软件_源码与EXE_20261201/app/README.md
+!/资料/光讯软件_源码与EXE_20261201/app/model_cache/
+/资料/光讯软件_源码与EXE_20261201/app/model_cache/*
+!/资料/光讯软件_源码与EXE_20261201/app/model_cache/hf/
+/资料/金线/onnx.rar

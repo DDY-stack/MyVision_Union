@@ -73,6 +73,59 @@ Require(!Retained(reloaded), "area threshold still combines with length conditio
 reloaded.AreaThreshold = .11;
 Require(Retained(reloaded), "area and OR length conditions can pass together");
 
+var countSettings = new DeepLearningInfo();
+var scratch = new LabelInfo("scratch") { LabelName = "NG", IsCountThreshold = true, CountThreshold = 2,
+    IsAreaThreshold = true, AreaThreshold = 2 };
+var spot = new LabelInfo("spot") { LabelName = "NG", IsCountThreshold = true, CountThreshold = 1 };
+countSettings.LabelInfoList.Add(scratch);
+countSettings.LabelInfoList.Add(spot);
+countSettings.LabelInfoList.Add(new LabelInfo("other") { CountThreshold = 5 });
+OnnxResult Box(int label, float width = 2) => new() { basic = new() { Label = label, X2 = width, Y2 = 1 } };
+var firstSpot = Box(1);
+var secondSpot = Box(1);
+var other = Box(2);
+var counted = new List<OnnxResult> { Box(0), firstSpot, Box(0, 1), other, Box(0), secondSpot };
+countSettings.Filtering(ref counted);
+Require(counted.SequenceEqual(new[] { firstSpot, other, secondSpot }),
+    "count by model class after area filtering: equality clears scratches, all spots above their limit and unchecked classes remain");
+var savedCount = JsonSerializer.Deserialize<LabelInfo>(JsonSerializer.Serialize(scratch))!;
+Require(savedCount.IsCountThreshold && savedCount.CountThreshold == 2, "class count settings survive reload");
+var oldCount = JsonSerializer.Deserialize<LabelInfo>("{}")!;
+Require(!oldCount.IsCountThreshold && oldCount.CountThreshold == 0, "old projects have count filtering disabled");
+
+countSettings.AlgorithmIndex = 2;
+counted = new() { firstSpot };
+countSettings.Filtering(ref counted);
+Require(counted.SequenceEqual(new[] { firstSpot }), "non-YOLO detector ignores the class count limit");
+
+const string oldInferenceRegion = """
+    { "ModeIndex": 1, "IsRun": true, "DeepLearningInfo": {
+        "AlgorithmIndex": 0, "IsBeautyNeedlePatch": true, "BeautyNeedleLabelIndex": 0,
+        "BeautyNeedleLengthThreshold": 0.05, "BeautyNeedleDirectionAngle": -10, "BeautyNeedleAxisTolerance": 8,
+        "BeautyNeedleTipAngle": 45, "BeautyNeedleTipAngleTolerance": 10,
+        "LabelInfoList": [ { "Name": "scratch", "IsWidthThreshold": true, "WidthThreshold": 0.3,
+                              "IsCountThreshold": true, "CountThreshold": 1 } ]
+    } }
+    """;
+var legacyRegion = JsonSerializer.Deserialize<RegionInfo>(oldInferenceRegion)!;
+string savedRegion = JsonSerializer.Serialize(legacyRegion);
+Require(!savedRegion.Contains("BeautyNeedle", StringComparison.Ordinal), "saving an old inference region drops all retired settings");
+foreach (var region in new[] { legacyRegion, JsonSerializer.Deserialize<RegionInfo>(savedRegion)! })
+{
+    Require(region.ModeIndex == 1 && region.IsRun && region.DeepLearningInfo.AlgorithmIndex == 0,
+        "the old recipe remains an enabled YOLO inference region");
+    var boxes = new List<OnnxResult> { Box(0, 1), Box(0, 4) };
+    region.DeepLearningInfo.Filtering(ref boxes, .1);
+    Require(boxes.Count == 0, "a single over-width defect stays within the ordinary count limit");
+    var firstWide = Box(0, 4);
+    var secondWide = Box(0, 5);
+    boxes = new() { firstWide, Box(0, 1), secondWide };
+    region.DeepLearningInfo.Filtering(ref boxes, .1);
+    Require(boxes.SequenceEqual(new[] { firstWide, secondWide }), "only ordinary over-width defects contribute to NG");
+    Require(region.DeepLearningInfo.BuildResultLabelMessage(firstWide, true).Contains("w=0.4000mm"),
+        "the old recipe displays the generic calibrated defect width");
+}
+
 var displaySettings = new DeepLearningInfo();
 displaySettings.LabelInfoList.Add(combined);
 var displayed = new List<OnnxResult> { new() { basic = new() { X2 = 3, Y2 = 4 } } };
@@ -164,4 +217,12 @@ segmentation.Filtering(ref segmented, .1);
 Require(segmented.Count == 1 && !segmentation.BuildResultLabelMessage(segmented[0]).Contains("骨架"),
     "detection-only models ignore the segmentation skeleton option");
 
-Console.WriteLine($"Passed {checks} defect length checks.");
+var segmentCount = new DeepLearningInfo { ModelTask = ModelTask.segment };
+segmentCount.LabelInfoList.Add(new LabelInfo("ng") { IsCountThreshold = true, CountThreshold = 1,
+    IsSegAreaThreshold = true, SegAreaThreshold = 5 });
+segmented = SegmentItems(horizontal);
+segmented.AddRange(SegmentItems(empty));
+segmentCount.Filtering(ref segmented);
+Require(segmented.Count == 0, "only masks passing segmentation area contribute to the class count");
+
+Console.WriteLine($"Passed {checks} defect filtering checks.");

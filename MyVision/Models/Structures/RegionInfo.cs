@@ -1,7 +1,6 @@
 using HalconDotNet;
 using ImTools;
 using Models.Structures;
-using MyVision.Models.Personalized;
 using MyVision.Views;
 using OnnxLibary;
 using OnnxLibary.Yolo;
@@ -10,6 +9,7 @@ using UnsupervisedModel;
 using Prism.Mvvm;
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.DirectoryServices.ActiveDirectory;
 using System.Globalization;
@@ -23,8 +23,19 @@ using static HalconDotNet.HDrawingObject;
 
 namespace MyVision.Models.Structures
 {
-    public class RegionInfo:BindableBase
+    public class RegionInfo : BindableBase, IJsonOnDeserializing, IJsonOnDeserialized
     {
+        public static IReadOnlyDictionary<int, string> ToolNames { get; } = new Dictionary<int, string>
+        {
+            [1] = "模型推理",
+            [2] = "模板匹配",
+            [GoldWireInfo.ToolId] = "金线检测",
+            [GuangxunToolInfo.Padim] = "PaDiM 异常检测",
+            [GuangxunToolInfo.PatchCore] = "光讯 PatchCore 异常检测",
+            [GuangxunToolInfo.Difference] = "灰度模板差分",
+            [GuangxunToolInfo.Components] = "板面元件检测"
+        };
+
         public string RegionKey { get; set; } = Guid.NewGuid().ToString("N");
         private int index = 0;
         /// <summary>
@@ -75,17 +86,18 @@ namespace MyVision.Models.Structures
             set { SetProperty(ref imageId, value); }
         }
 
-        private int modeIndex = 0;
-        /// <summary>
-        /// 运行模式索引 0：图片采集 1：模型推理 2：模板匹配 3：脚本函数 4：图像差分 5：AI抓边
-        /// </summary>
+        // Keep the persisted values used by existing inspection recipes.
+        private int modeIndex = 1;
         public int ModeIndex
         {
-            get { return modeIndex; }
+            get => modeIndex;
             set
             {
-                if (SetProperty(ref modeIndex, value) && value != 4)
-                    ImageDiffInfo?.ClearCache();
+                if (value == modeIndex) return;
+                if (modeIndex == GoldWireInfo.ToolId) GoldWireInfo.ReleaseModels();
+                if (GuangxunTools.TryGetValue(modeIndex, out var previous)) previous?.ReleaseModels();
+                SetProperty(ref modeIndex, value);
+                RaisePropertyChanged(nameof(GuangxunInfo));
             }
         }
 
@@ -98,68 +110,6 @@ namespace MyVision.Models.Structures
             get { return isRun; }
             set { SetProperty(ref isRun, value); }
         }
-
-        private PersonalizedConfig personalizedConfig = new PersonalizedConfig();
-        /// <summary>
-        /// 个性化配置
-        /// </summary>
-        public PersonalizedConfig PersonalizedConfig
-        {
-            get { return personalizedConfig; }
-            set { SetProperty(ref personalizedConfig, value); }
-        }
-
-        #region 采图模式参数
-        private string saveFilePath = $"{AppDomain.CurrentDomain.BaseDirectory}SaveImages";
-        /// <summary>
-        /// 图片保存文件夹
-        /// </summary>
-        public string SaveFilePath
-        {
-            get { return saveFilePath; }
-            set { SetProperty(ref saveFilePath, value); }
-        }
-
-        private bool isBMP = true;
-        /// <summary>
-        /// 是否保存为BMP格式
-        /// </summary>
-        public bool IsBMP
-        {
-            get { return isBMP; }
-            set { SetProperty(ref isBMP, value); }
-        }
-
-        private bool isPNG = false;
-        /// <summary>
-        /// 是否保存为PNG格式
-        /// </summary>
-        public bool IsPNG
-        {
-            get { return isPNG; }
-            set { SetProperty(ref isPNG, value); }
-        }
-
-        private bool isJPG = false;
-        /// <summary>
-        /// 是否保存为JPG格式
-        /// </summary>
-        public bool IsJPG
-        {
-            get { return isJPG; }
-            set { SetProperty(ref isJPG, value); }
-        }
-
-        private bool isJPG100 = false;
-        /// <summary>
-        /// 是否保存为无损JPG格式
-        /// </summary>
-        public bool IsJPG100
-        {
-            get { return isJPG100; }
-            set { SetProperty(ref isJPG100, value); }
-        }
-        #endregion
 
         private DeepLearningInfo deepLearningInfo = new();
         /// <summary>
@@ -181,31 +131,33 @@ namespace MyVision.Models.Structures
             set { SetProperty(ref templateMatchingInfo, value); }
         }
 
-        private HdevProcedureInfo hdevProcedureInfo = new();
-        /// <summary>
-        /// 模板匹配模式类
-        /// </summary>
-        public HdevProcedureInfo HdevProcedureInfo
+        private GoldWireInfo goldWireInfo = new();
+        private ConcurrentDictionary<int, GuangxunToolInfo> guangxunTools = new();
+        public ConcurrentDictionary<int, GuangxunToolInfo> GuangxunTools
         {
-            get { return hdevProcedureInfo; }
-            set { SetProperty(ref hdevProcedureInfo, value); }
+            get => guangxunTools;
+            set => guangxunTools = value ?? new();
         }
+        [JsonIgnore]
+        public GuangxunToolInfo GuangxunInfo => GuangxunToolInfo.Supports(ModeIndex)
+            ? GuangxunTools.GetOrAdd(ModeIndex, mode => new GuangxunToolInfo { Profile = GuangxunToolInfo.DefaultProfile(mode) })
+            : null;
 
-        private ImageDiffInfo imageDiffInfo = new();
-        /// <summary>
-        /// 图像差分
-        /// </summary>
-        public ImageDiffInfo ImageDiffInfo
+        public void DisposeInspectionModels()
         {
-            get { return imageDiffInfo; }
+            GoldWireInfo.Dispose();
+            foreach (var settings in GuangxunTools.Values) settings?.Dispose();
+        }
+        public GoldWireInfo GoldWireInfo
+        {
+            get => goldWireInfo;
             set
             {
-                if (!ReferenceEquals(imageDiffInfo, value))
-                    imageDiffInfo?.ClearCache();
-                SetProperty(ref imageDiffInfo, value);
+                var previous = goldWireInfo;
+                if (SetProperty(ref goldWireInfo, value ?? new GoldWireInfo()))
+                    previous?.Dispose();
             }
         }
-
 
         [JsonIgnore]
         public HObject Region=new HObject();
@@ -225,44 +177,82 @@ namespace MyVision.Models.Structures
         [JsonIgnore]
         public HObject FinalRegion = new HObject();
 
-        static readonly object SaveImagePartLock = new object();
+        void IJsonOnDeserializing.OnDeserializing() => modeIndex = -1;
 
-        /// <summary>
-        /// 旧工程把 ViTPose 放在模型推理(AlgorithmIndex=3)下，打开时迁到抓边工具。
-        /// </summary>
-        public void NormalizeMode()
+        void IJsonOnDeserialized.OnDeserialized()
         {
-            if (ModeIndex == 1 && DeepLearningInfo.AlgorithmIndex == 3)
-                ModeIndex = 5;
-            if (ModeIndex == 5 && !DeepLearningInfo.IsGrabEdgeAlgorithm)
-                DeepLearningInfo.AlgorithmIndex = 3;
+            if (DeepLearningInfo == null || DeepLearningInfo.AlgorithmIndex is < 0 or > 2)
+            {
+                DeepLearningInfo = new DeepLearningInfo();
+                if (ModeIndex == 1)
+                    ModeIndex = -1;
+            }
+            if (!ToolNames.ContainsKey(ModeIndex))
+                ModeIndex = -1;
         }
 
-        public bool IsGrabEdge => ModeIndex == 5
-            || (ModeIndex == 1 && DeepLearningInfo != null && DeepLearningInfo.IsGrabEdgeAlgorithm);
-
-        public void Init(ProcessInfo processInfo = null, bool throwOnError = false)
+        public void Init(bool throwOnError = false)
         {
-            NormalizeMode();
-            if (ModeIndex == 0)
-            {
-
-            }
-            else if (ModeIndex == 1 || ModeIndex == 5)
-            {
+            if (ModeIndex == 1)
                 DeepLearningInfo.Init();
-            }
-            else if(ModeIndex == 2)
-            {
+            else if (ModeIndex == 2)
                 TemplateMatchingInfo.Init(throwOnError);
-            }
-            else if(ModeIndex == 3)
-            {
+            else if (ModeIndex == GoldWireInfo.ToolId && throwOnError)
+                GoldWireInfo.LoadModels();
+            else if (GuangxunToolInfo.Supports(ModeIndex) && throwOnError && !string.IsNullOrWhiteSpace(GuangxunInfo.PackagePath))
+                GuangxunInfo.LoadModel(ModeIndex);
+        }
 
-            }
-            else if (ModeIndex == 4)
+        // A configuration image already carries the cropped work ROI in its HALCON domain.
+        // Keep that domain when applying user-drawn exclusions, in preview and production alike.
+        public HObject GetGoldWirePreviewImage(HObject crop) => GetInspectionDomain(crop, "金线检测");
+
+        HObject GetInspectionDomain(HObject crop, string tool)
+        {
+            if (crop == null || !crop.IsInitialized())
+                throw new InvalidOperationException(tool + "工作区域与当前图像没有交集。");
+            if (ReduceRois == null || ReduceRois.Count == 0)
             {
-                ImageDiffInfo.Init(processInfo);
+                HOperatorSet.CopyObj(crop, out HObject copy, 1, 1);
+                return copy;
+            }
+            HOperatorSet.GetDomain(crop, out HObject domain);
+            using (domain)
+            using (var excluded = UnionRegion(ReduceRois.ToList()))
+            {
+                HOperatorSet.Difference(domain, excluded, out HObject valid);
+                using (valid)
+                {
+                    HOperatorSet.ReduceDomain(crop, valid, out HObject masked);
+                    return masked;
+                }
+            }
+        }
+
+        // A PNG has no HALCON domain. Paint excluded pixels before handing it to the optical inspection engine.
+        public HObject GetGuangxunInput(HObject crop)
+        {
+            using var validImage = GetInspectionDomain(crop, "光讯检测");
+            HOperatorSet.GetDomain(validImage, out var valid);
+            using (valid)
+            {
+                HOperatorSet.AreaCenter(valid, out var area, out var row, out var column);
+                using (area) using (row) using (column)
+                    if (area.Length == 0 || area.D <= 0) throw new InvalidOperationException("光讯检测区域为空或已全部屏蔽。");
+                HOperatorSet.FullDomain(validImage, out var full);
+                using (full)
+                {
+                    HOperatorSet.GetDomain(full, out var bounds);
+                    using (bounds)
+                    {
+                        HOperatorSet.Difference(bounds, valid, out var excluded);
+                        using (excluded)
+                        {
+                            PaintFill(full, excluded, out var result);
+                            return result;
+                        }
+                    }
+                }
             }
         }
 
@@ -466,74 +456,6 @@ namespace MyVision.Models.Structures
                 HOperatorSet.PaintRegion(region, image, out painted, gray, "fill");
         }
 
-        //保存图片，命名格式：{SaveFilePath}/{yyyyMMdd}/{imageID}/{imageID}_{序号}.{ext}
-        public void SaveImagePart(HObject imagePart, string imageID)
-        {
-            if (string.IsNullOrWhiteSpace(imageID) || imagePart == null || !imagePart.IsInitialized())
-                return;
-
-            var (format, extension) = GetSaveImageFormat();
-
-            lock (SaveImagePartLock)
-            {
-                Directory.CreateDirectory(SaveFilePath);
-                string dateDir = Path.Combine(SaveFilePath, DateTime.Now.ToString("yyyyMMdd"));
-                Directory.CreateDirectory(dateDir);
-
-                string folderName = SanitizeImageIdFolderName(imageID);
-                string saveDir = Path.Combine(dateDir, folderName);
-                Directory.CreateDirectory(saveDir);
-
-                string prefix = $"{imageID}_";
-                int maxNumber = 0;
-
-                var files = Directory.GetFiles(saveDir, "*.*", SearchOption.TopDirectoryOnly)
-                    .Where(s => s.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
-                             || s.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
-                             || s.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
-                             || s.EndsWith(".bmp", StringComparison.OrdinalIgnoreCase));
-
-                foreach (var file in files)
-                {
-                    string fileName = Path.GetFileNameWithoutExtension(file);
-                    if (!fileName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    string suffix = fileName.Substring(prefix.Length);
-                    if (int.TryParse(suffix, out int currentNumber) && currentNumber > maxNumber)
-                        maxNumber = currentNumber;
-                }
-
-                int nextNumber = maxNumber + 1;
-                string savePath = Path.Combine(saveDir, $"{imageID}_{nextNumber}.{extension}");
-                HOperatorSet.WriteImage(imagePart, format, 114, savePath);
-            }
-        }
-
-        /// <summary>
-        /// 根据采图格式选项返回 Halcon WriteImage 参数（format, 扩展名, quality）
-        /// </summary>
-        (string format, string extension) GetSaveImageFormat()
-        {
-            if (IsJPG100)
-                return ("jpeg 100", "jpg");
-            if (IsJPG)
-                return ("jpeg", "jpg");
-            if (IsPNG)
-                return ("png", "png");
-            return ("bmp", "bmp");
-        }
-
-        static string SanitizeImageIdFolderName(string imageId)
-        {
-            if (string.IsNullOrWhiteSpace(imageId))
-                return "_";
-
-            var invalid = Path.GetInvalidFileNameChars();
-            var sanitized = new string(imageId.Trim().Select(c => invalid.Contains(c) ? '_' : c).ToArray());
-            return string.IsNullOrWhiteSpace(sanitized) ? "_" : sanitized;
-        }
-
         public HObject UnionRegion(List<RoiInfo> rois)
         {
             HObject[] regions = new HObject[rois.Count];
@@ -626,55 +548,18 @@ namespace MyVision.Models.Structures
             }
         }
 
-        /// <summary>
-        /// 无监督结果已在裁切图像素坐标上，只需平移到整图；Yolo 等仍走 letterbox 逆变换。
-        /// </summary>
+        /// <summary>异常检测结果使用裁切图的像素坐标，平移至整图后再显示。</summary>
         public void Restore1(ref List<OnnxResult> datas)
         {
-            if (datas.Count == 0)
-                return;
-
-            bool unsupervised = DeepLearningInfo.AlgorithmIndex == 1
-                || DeepLearningInfo.AlgorithmIndex == 2
-                || DeepLearningInfo.IsGrabEdgeAlgorithm;
-
-            if (unsupervised)
+            foreach (var data in datas)
             {
-                for (int i = 0; i < datas.Count; i++)
-                {
-                    var temp = datas[i].basic;
-                    temp.X1 += X1;
-                    temp.Y1 += Y1;
-                    temp.X2 += X1;
-                    temp.Y2 += Y1;
-                    datas[i].basic = temp;
-                    if (datas[i].pose != null)
-                    {
-                        for (int p = 0; p < datas[i].pose.Length; p++)
-                        {
-                            datas[i].pose[p].X += X1;
-                            datas[i].pose[p].Y += Y1;
-                        }
-                    }
-                    RestoreMaskToBboxSize(datas[i]);
-                }
-                return;
-            }
-
-            int cropW = X2 - X1 + 1;
-            int cropH = Y2 - Y1 + 1;
-            var (scale, _, _) = DeepLearningInfo.GetLetterboxParams(
-                cropW, cropH, DeepLearningInfo.OnnxModel.tensorW, DeepLearningInfo.OnnxModel.tensorH);
-
-            for (int i = 0; i < datas.Count; i++)
-            {
-                var temp = datas[i].basic;
-                temp.X1 = (float)(temp.X1 / scale + X1);
-                temp.Y1 = (float)(temp.Y1 / scale + Y1);
-                temp.X2 = (float)(temp.X2 / scale + X1);
-                temp.Y2 = (float)(temp.Y2 / scale + Y1);
-                datas[i].basic = temp;
-                RestoreMaskToBboxSize(datas[i]);
+                var box = data.basic;
+                box.X1 += X1;
+                box.Y1 += Y1;
+                box.X2 += X1;
+                box.Y2 += Y1;
+                data.basic = box;
+                RestoreMaskToBboxSize(data);
             }
         }
 
@@ -719,11 +604,13 @@ namespace MyVision.Models.Structures
                 var datas = DeepLearningInfo.yolo.Predict(
                     tensor, DeepLearningInfo.LabelInfoList.Select(l => l.Confidence).ToArray(), DeepLearningInfo.IOU);
                 Restore(ref datas);
-                DeepLearningInfo.PostprocessYolo(imagePart, ref datas, pixelResolution, X1, Y1);
+                DeepLearningInfo.Filtering(ref datas, pixelResolution);
                 return datas;
             }
             else
             {
+                if (DeepLearningInfo.AlgorithmIndex is not (1 or 2))
+                    throw new InvalidOperationException("该区域的模型算法已不受支持，请重新配置。");
                 var tensor = DeepLearningInfo.HObjectToDenseTensor(imagePart);
                 HOperatorSet.GetImageSize(imagePart, out HTuple partW, out HTuple partH);
                 if (DeepLearningInfo.OnnxModel is PatchCore patchCore)
@@ -739,8 +626,7 @@ namespace MyVision.Models.Structures
 
                 var datas = DeepLearningInfo.OnnxModel.Predict(tensor,DeepLearningInfo.Processor,DeepLearningInfo.IntraOpNumThreads);
                 Restore1(ref datas);
-                if (!DeepLearningInfo.IsGrabEdgeAlgorithm)
-                    DeepLearningInfo.Filtering(ref datas, pixelResolution);
+                DeepLearningInfo.Filtering(ref datas, pixelResolution);
                 return datas;
             }
         }
@@ -768,7 +654,7 @@ namespace MyVision.Models.Structures
                     subPart?.Dispose();
                 }
             }
-            DeepLearningInfo.PostprocessYolo(imagePart, ref all, pixelResolution, X1, Y1);
+            DeepLearningInfo.Filtering(ref all, pixelResolution);
             return all;
         }
 
@@ -869,46 +755,6 @@ namespace MyVision.Models.Structures
             }
         }
 
-        public (bool, HObject, HObject, HObject) RunHdevProcedure(HObject imagePart)
-        {
-            var (result, green, red, blue) = HdevProcedureInfo.RunHDevProcedure(imagePart);
-            HOperatorSet.MoveRegion(green, out green, Y1, X1);
-            HOperatorSet.MoveRegion(red, out red, Y1, X1);
-            HOperatorSet.MoveRegion(blue, out blue, Y1, X1);
-            return (result, green, red, blue);
-        }
-
-        public (bool, HObject) RunImageDiff(HObject imagePart)
-        {
-            HObject templatePart = null;
-            try
-            {
-                HOperatorSet.GenEmptyObj(out HObject empty);
-                HObject templateSource = ImageDiffInfo.TemplateImage;
-                if (templateSource == null || !templateSource.IsInitialized())
-                    return (false, empty);
-
-                templatePart = GetImagePart(templateSource);
-                var (result, red) = ImageDiffInfo.RunImageDiff(templatePart, imagePart, templateSource, Y1, X1);
-                if (red != null && red.IsInitialized())
-                {
-                    HOperatorSet.CountObj(red, out HTuple number);
-                    if (number.I > 0)
-                    {
-                        HOperatorSet.MoveRegion(red, out HObject redMoved, Y1, X1);
-                        red.Dispose();
-                        empty.Dispose();
-                        return (result, redMoved);
-                    }
-                }
-                red?.Dispose();
-                return (result, empty);
-            }
-            finally
-            {
-                templatePart?.Dispose();
-            }
-        }
     }
     public class RoiInfo : BindableBase
     {

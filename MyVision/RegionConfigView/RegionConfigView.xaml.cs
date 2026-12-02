@@ -26,10 +26,5 @@ namespace MyVision.RegionConfigView
             InitializeComponent();
         }
 
-        private void OnHalconMouseMove(object sender, HSmartWindowControlWPF.HMouseEventArgsWPF e)
-        {
-            if (DataContext is RegionConfigViewModel.RegionConfigViewModel viewModel)
-                viewModel.UpdatePreviewPointer(e.Row, e.Column);
-        }
     }
 }

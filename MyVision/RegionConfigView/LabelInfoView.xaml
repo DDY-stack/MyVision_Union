@@ -35,6 +35,7 @@
                     <ColumnDefinition Width="1.35*"/>
                     <ColumnDefinition Width="1.4*"/>
                     <ColumnDefinition Width="1.5*"/>
+                    <ColumnDefinition Width="1.0*"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="名称" Margin="6,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
                 <TextBlock Grid.Column="1" Text="映射名称" Margin="6,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
@@ -46,6 +47,8 @@
                            ToolTip="从分割掩膜提取骨架，各连通部分的最长路径求和；勾选后与长宽对角线按任一项超过阈值保留 NG。"/>
                 <TextBlock Grid.Column="7" Text="标注框面积 (mm²)" Margin="6,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
                 <TextBlock Grid.Column="8" Text="分割面积 (mm²)" Margin="6,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                <TextBlock Grid.Column="9" Text="数量阈值 (个)" Margin="6,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                           ToolTip="勾选后，通过其他筛选条件的同类瑕疵数量超过此值才判为 NG。例如，设为 2 时，检测到 3 个及以上判为 NG。"/>
             </Grid>
             <ItemsControl ItemsSource="{Binding LabelInfoList}">
                 <ItemsControl.ItemTemplate>
@@ -62,6 +65,7 @@
                                     <ColumnDefinition Width="1.35*"/>
                                     <ColumnDefinition Width="1.4*"/>
                                     <ColumnDefinition Width="1.5*"/>
+                                    <ColumnDefinition Width="1.0*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding Name}" Margin="6,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" VerticalAlignment="Center"
                                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
@@ -93,6 +97,10 @@
                                 <DockPanel Grid.Column="8" VerticalAlignment="Center">
                                     <CheckBox DockPanel.Dock="Right" IsChecked="{Binding IsSegAreaThreshold}" Style="{StaticResource DefectCheck}" ToolTip="启用分割面积过滤"/>
                                     <TextBox Text="{Binding SegAreaThreshold, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DefectInput}"/>
+                                </DockPanel>
+                                <DockPanel Grid.Column="9" VerticalAlignment="Center">
+                                    <CheckBox DockPanel.Dock="Right" IsChecked="{Binding IsCountThreshold}" Style="{StaticResource DefectCheck}" ToolTip="启用数量判断"/>
+                                    <TextBox Text="{Binding CountThreshold, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DefectInput}" ToolTip="允许的最大数量（非负整数）"/>
                                 </DockPanel>
                             </Grid>
                         </Border>

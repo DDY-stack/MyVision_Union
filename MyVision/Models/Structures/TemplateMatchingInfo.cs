@@ -94,22 +94,14 @@ namespace Models.Structures
             return moved;
         }
 
-        public static string FormatCoordMessage(bool isOk, double score, double x, double y, double angle,
-            string formattedCoordinates = null)
+        public static string FormatCoordMessage(bool isOk, double score, double x, double y, double angle)
         {
-            string coordinates = formattedCoordinates ?? $"X:{x:F1} Y:{y:F1}";
-            return $"{(isOk ? "OK" : "NG")}  分数:{score:F3}  {coordinates} A:{angle:F2}°";
+            return $"{(isOk ? "OK" : "NG")}  分数:{score:F3}  X:{x:F1} Y:{y:F1} A:{angle:F2}°";
         }
     }
 
     public class TemplateMatchingInfo : BindableBase
     {
-        private MyVision.Models.Structures.MultiPointCalibrationInfo autoCalibration = new();
-        public MyVision.Models.Structures.MultiPointCalibrationInfo AutoCalibration
-        {
-            get => autoCalibration;
-            set => SetProperty(ref autoCalibration, value ?? new MyVision.Models.Structures.MultiPointCalibrationInfo());
-        }
         private string modelPath = "";
         /// <summary>
         /// 模板路径
@@ -608,157 +600,6 @@ namespace Models.Structures
         {
             get { return defectEdge; }
             set { SetProperty(ref defectEdge, value < 0 ? 0 : value); }
-        }
-        #endregion
-
-        #region BN 定位结果输出
-        private string bnResultAddress = "";
-        /// <summary>BN 模式下本区域结果的 Int16 寄存器地址，使用流程的 Modbus 连接。</summary>
-        public string BnResultAddress
-        {
-            get => bnResultAddress;
-            set => SetProperty(ref bnResultAddress, value?.Trim() ?? "");
-        }
-
-        private int bnOkValue = 1;
-        public int BnOkValue
-        {
-            get => bnOkValue;
-            set => SetProperty(ref bnOkValue, value);
-        }
-
-        private int bnNgValue = 2;
-        public int BnNgValue
-        {
-            get => bnNgValue;
-            set => SetProperty(ref bnNgValue, value);
-        }
-        #endregion
-
-        #region 结果输出
-        private string outputModbusIp = "";
-        public string OutputModbusIp
-        {
-            get => outputModbusIp;
-            set => SetProperty(ref outputModbusIp, value ?? "");
-        }
-
-        private int outputModbusPort = 502;
-        public int OutputModbusPort
-        {
-            get => outputModbusPort;
-            set => SetProperty(ref outputModbusPort, value <= 0 ? 502 : value);
-        }
-
-        private double outputXStandard;
-        public double OutputXStandard
-        {
-            get => outputXStandard;
-            set => SetProperty(ref outputXStandard, value);
-        }
-
-        private double outputYStandard;
-        public double OutputYStandard
-        {
-            get => outputYStandard;
-            set => SetProperty(ref outputYStandard, value);
-        }
-
-        private double outputAlphaStandard;
-        public double OutputAlphaStandard
-        {
-            get => outputAlphaStandard;
-            set => SetProperty(ref outputAlphaStandard, value);
-        }
-
-        private double outputXCoeff = 1;
-        public double OutputXCoeff
-        {
-            get => outputXCoeff;
-            set => SetProperty(ref outputXCoeff, value);
-        }
-
-        private double outputYCoeff = 1;
-        public double OutputYCoeff
-        {
-            get => outputYCoeff;
-            set => SetProperty(ref outputYCoeff, value);
-        }
-
-        private double outputAlphaCoeff = 1;
-        public double OutputAlphaCoeff
-        {
-            get => outputAlphaCoeff;
-            set => SetProperty(ref outputAlphaCoeff, value);
-        }
-
-        private double outputXShift;
-        public double OutputXShift
-        {
-            get => outputXShift;
-            set => SetProperty(ref outputXShift, value);
-        }
-
-        private double outputYShift;
-        public double OutputYShift
-        {
-            get => outputYShift;
-            set => SetProperty(ref outputYShift, value);
-        }
-
-        private double outputAlphaShift;
-        public double OutputAlphaShift
-        {
-            get => outputAlphaShift;
-            set => SetProperty(ref outputAlphaShift, value);
-        }
-
-        private string outputXAddress = "0";
-        public string OutputXAddress
-        {
-            get => outputXAddress;
-            set => SetProperty(ref outputXAddress, string.IsNullOrWhiteSpace(value) ? "0" : value.Trim());
-        }
-
-        private string outputYAddress = "0";
-        public string OutputYAddress
-        {
-            get => outputYAddress;
-            set => SetProperty(ref outputYAddress, string.IsNullOrWhiteSpace(value) ? "0" : value.Trim());
-        }
-
-        private string outputAlphaAddress = "0";
-        public string OutputAlphaAddress
-        {
-            get => outputAlphaAddress;
-            set => SetProperty(ref outputAlphaAddress, string.IsNullOrWhiteSpace(value) ? "0" : value.Trim());
-        }
-
-        private string outputDoneAddress = "0";
-        public string OutputDoneAddress
-        {
-            get => outputDoneAddress;
-            set => SetProperty(ref outputDoneAddress, string.IsNullOrWhiteSpace(value) ? "0" : value.Trim());
-        }
-
-        private int outputDoneValue = 1;
-        /// <summary>
-        /// OK 完成信号写入值
-        /// </summary>
-        public int OutputDoneValue
-        {
-            get => outputDoneValue;
-            set => SetProperty(ref outputDoneValue, value);
-        }
-
-        private int outputNgValue = 2;
-        /// <summary>
-        /// NG 完成信号写入值
-        /// </summary>
-        public int OutputNgValue
-        {
-            get => outputNgValue;
-            set => SetProperty(ref outputNgValue, value);
         }
         #endregion
 
@@ -1493,92 +1334,6 @@ namespace Models.Structures
         }
 
         /// <summary>
-        /// 写入值 = (结果 - 标准值) * 系数 + 偏移量，float32
-        /// </summary>
-        public static float ComputeOutputValue(double result, double standard, double coeff, double shift)
-        {
-            double value = (result - standard) * coeff + shift;
-            if (double.IsNaN(value) || double.IsInfinity(value))
-                return 0;
-            return (float)value;
-        }
-
-        /// <summary>
-        /// 模板定位模式下输出结果：先写 X/Y/α（float32），成功后再写 OK；没匹配到、写入失败或异常写 NG。
-        /// </summary>
-        public string WriteMatchResultToModbus(TemplateMatchResult result, bool error = false)
-        {
-            if (!IsLocateMode || string.IsNullOrWhiteSpace(OutputModbusIp))
-                return "";
-
-            var logs = new List<string>();
-            try
-            {
-                bool found = result != null && result.IsFound;
-                bool coordsWritten = true;
-                if (found)
-                {
-                    coordsWritten &= TryWriteFloat(OutputXAddress, ComputeOutputValue(result.Column, OutputXStandard, OutputXCoeff, OutputXShift), "X", logs);
-                    coordsWritten &= TryWriteFloat(OutputYAddress, ComputeOutputValue(result.Row, OutputYStandard, OutputYCoeff, OutputYShift), "Y", logs);
-                    coordsWritten &= TryWriteFloat(OutputAlphaAddress, ComputeOutputValue(result.Angle, OutputAlphaStandard, OutputAlphaCoeff, OutputAlphaShift), "α", logs);
-                }
-
-                if (found && coordsWritten && !error)
-                    TryWriteInt16(OutputDoneAddress, ToInt16(OutputDoneValue), "OK", logs);
-                else
-                    TryWriteInt16(OutputDoneAddress, ToInt16(OutputNgValue), "NG", logs);
-            }
-            catch (Exception ex)
-            {
-                logs.Add($"输出异常: {ex.Message}");
-                UiLog.Post($"模板匹配输出异常: {ex.Message}");
-                TryWriteInt16(OutputDoneAddress, ToInt16(OutputNgValue), "NG", logs);
-            }
-            return logs.Count == 0 ? "" : string.Join("；", logs);
-        }
-
-        static short ToInt16(int value)
-        {
-            if (value > short.MaxValue)
-                return short.MaxValue;
-            if (value < short.MinValue)
-                return short.MinValue;
-            return (short)value;
-        }
-
-        bool TryWriteFloat(string address, float value, string name, List<string> logs)
-        {
-            if (string.IsNullOrWhiteSpace(address))
-                return true;
-            var write = ModbusTcpPool.WriteFloat32(OutputModbusIp, OutputModbusPort, address.Trim(), value);
-            if (write.IsSuccess)
-            {
-                logs.Add($"{name}:{value}->{address}");
-                return true;
-            }
-            string message = $"{name}写入失败 {address}: {write.Message}";
-            logs.Add(message);
-            UiLog.Post($"模板匹配 {message}");
-            return false;
-        }
-
-        bool TryWriteInt16(string address, short value, string name, List<string> logs)
-        {
-            if (string.IsNullOrWhiteSpace(address))
-                return true;
-            var write = ModbusTcpPool.WriteInt16(OutputModbusIp, OutputModbusPort, address.Trim(), value);
-            if (write.IsSuccess)
-            {
-                logs.Add($"{name}:{value}->{address}");
-                return true;
-            }
-            string message = $"{name}写入失败 {address}: {write.Message}";
-            logs.Add(message);
-            UiLog.Post($"模板匹配 {message}");
-            return false;
-        }
-
-        /// <summary>
         /// 轮廓匹配对齐模板，局部动态阈值加自动补全提取实际产品区域。
         /// 缺失 = 模板区域减实际区域；肥大 = 实际区域减模板区域。
         /// </summary>
@@ -1665,8 +1420,7 @@ namespace Models.Structures
             return area.TupleSum().D;
         }
 
-        public void Display(TemplateMatchResult result, MyHSmartWindowControlWPF window, int offsetRow = 0, int offsetCol = 0,
-            Func<double, double, string> formatCoordinates = null)
+        public void Display(TemplateMatchResult result, MyHSmartWindowControlWPF window, int offsetRow = 0, int offsetCol = 0)
         {
             if (window?.HalconWindow == null || result == null || !result.IsFound)
                 return;
@@ -1750,8 +1504,7 @@ namespace Models.Structures
                     window.HalconWindow.DispObj(cross);
                     cross.Dispose();
 
-                    string coord = (formatCoordinates?.Invoke(r, c) ?? $"X:{c:F1}  Y:{r:F1}")
-                        + $"  A:{hit.Angle:F2}°  S:{hit.Score:F3}";
+                    string coord = $"X:{c:F1}  Y:{r:F1}  A:{hit.Angle:F2}°  S:{hit.Score:F3}";
                     if (IsDefectMode && result.DefectChecked)
                         coord += "  " + FormatDefectText(hit.MissingArea, hit.FatArea);
                     window.HalconWindow.SetFont("Arial-16");

@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:MyVision.Views"
+             xmlns:panels="clr-namespace:MyVision.WorkDialogView"
              xmlns:prism="http://prismlibrary.com/"
              xmlns:hc="https://handyorg.github.io/handycontrol"
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
@@ -11,37 +12,56 @@
              xmlns:md="clr-namespace:MyVision.Models"
              d:DesignHeight="900" d:DesignWidth="1200" mc:Ignorable="d" >
     <UserControl.Resources>
-        <Style x:Key="LeftToolRadio" TargetType="RadioButton">
-            <Setter Property="Width" Value="32"/>
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="Margin" Value="0,3"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Style x:Key="InspectorTab" TargetType="TabItem">
+            <Setter Property="Padding" Value="12,7"/>
             <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" CornerRadius="4" Background="Transparent"
-                                BorderThickness="1" BorderBrush="Transparent">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="HeaderBorder" BorderBrush="Transparent" BorderThickness="0,0,0,2"
+                                Background="Transparent" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background"
-                                        Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background"
-                                        Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                                <Setter TargetName="Bd" Property="BorderBrush"
-                                        Value="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="HeaderBorder" Property="BorderBrush" Value="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <Setter TargetName="HeaderBorder" Property="TextElement.FontWeight" Value="SemiBold"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <Style x:Key="ManagementTabHeader" TargetType="TabItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Segment" Background="Transparent" CornerRadius="4" Margin="1" MinHeight="30"
+                                TextElement.Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                            <Border x:Name="FocusRing" Margin="2" CornerRadius="3" BorderThickness="1" BorderBrush="Transparent">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  ContentSource="Header" RecognizesAccessKey="True"/>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Segment" Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Segment" Property="Background" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <Setter TargetName="Segment" Property="TextElement.Foreground" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <Setter TargetName="Segment" Property="TextElement.FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="FocusRing" Property="BorderBrush" Value="{Binding Path=(TextElement.Foreground), ElementName=Segment}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
@@ -124,78 +144,9 @@
         </Border>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="*" MinWidth="370" MaxWidth="480"/>
             </Grid.ColumnDefinitions>
-            <Grid Grid.Column="0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="22"/>
-                </Grid.ColumnDefinitions>
-                <Border Padding="4,8"
-                        Visibility="{Binding IsLeftPanelExpanded, Converter={StaticResource BoolToVis}}"
-                        Background="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"
-                        BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                        BorderThickness="0,0,1,0">
-                    <StackPanel>
-                        <TextBlock Text="图形" FontSize="11" HorizontalAlignment="Center"
-                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="选择">
-                                <mat:PackIcon Width="20" Height="20" Kind="CursorDefaultOutline"/>
-                            </RadioButton>
-                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="矩形">
-                                <mat:PackIcon Width="20" Height="20" Kind="RectangleOutline"/>
-                            </RadioButton>
-                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="仿射矩形">
-                                <mat:PackIcon Width="20" Height="20" Kind="VectorRectangle"/>
-                            </RadioButton>
-                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="圆形">
-                                <mat:PackIcon Width="20" Height="20" Kind="CircleOutline"/>
-                            </RadioButton>
-                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="椭圆">
-                                <mat:PackIcon Width="20" Height="20" Kind="EllipseOutline"/>
-                            </RadioButton>
-                            <RadioButton GroupName="DrawShape" Style="{StaticResource LeftToolRadio}" ToolTip="多边形">
-                                <mat:PackIcon Width="20" Height="20" Kind="VectorPolygon"/>
-                            </RadioButton>
-                        </StackPanel>
-                        <Border Height="1" Margin="4,10" Background="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        <TextBlock Text="工具" FontSize="11" HorizontalAlignment="Center"
-                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="图片采集">
-                                <mat:PackIcon Width="20" Height="20" Kind="ImageOutline"/>
-                            </RadioButton>
-                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="模型推理">
-                                <mat:PackIcon Width="20" Height="20" Kind="ImageFilterCenterFocusWeak"/>
-                            </RadioButton>
-                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="模板匹配">
-                                <mat:PackIcon Width="20" Height="20" Kind="ShapeOutline"/>
-                            </RadioButton>
-                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="脚本函数">
-                                <mat:PackIcon Width="20" Height="20" Kind="ScriptTextOutline"/>
-                            </RadioButton>
-                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="图像差分">
-                                <mat:PackIcon Width="20" Height="20" Kind="Compare"/>
-                            </RadioButton>
-                            <RadioButton GroupName="RegionTool" Style="{StaticResource LeftToolRadio}" ToolTip="AI抓边">
-                                <mat:PackIcon Width="20" Height="20" Kind="FocusFieldHorizontal"/>
-                            </RadioButton>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-                <Grid Grid.Column="1" Width="22"
-                      Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
-                    <Button VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
-                            Margin="0" Padding="0" MinHeight="0" Height="Auto" ToolTip="收起/展开工具栏"
-                            Content="{Binding LeftPanelToggleGlyph}" Command="{Binding ToggleLeftPanelCmd}"
-                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                </Grid>
-            </Grid>
-            <Grid Grid.Column="1">
             <ItemsControl ItemsSource="{Binding proInfo.LocalizationCellInfos, Source={x:Static md:GlobalData.Instance}}" Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -204,9 +155,19 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border CornerRadius="2" BorderThickness="1" 
-                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
-                                BorderBrush="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                        <Border x:Name="WindowCard" CornerRadius="3" BorderThickness="2" Margin="2"
+                                PreviewMouseDown="OnWindowCardMouseDown"
+                                Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="auto"/>
@@ -220,46 +181,12 @@
                                     </Grid.RowDefinitions>
                                     <local:CellNameEditor/>
                                     <StackPanel Grid.Row="1" Orientation="Horizontal">
-                                        <Button Command="{Binding DataContext.ShotTestCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                                IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                                ToolTip="触发采图" Style="{StaticResource MaterialDesignIconButton}" 
-                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
-                                            <mat:PackIcon Width="20" Height="20" Kind="camera" />
-                                        </Button>
                                         <Button Command="{Binding DataContext.RunningCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
                                                 IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
                                                 CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
                                                 ToolTip="运行测试" Style="{StaticResource MaterialDesignIconButton}" 
                                                 Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
                                             <mat:PackIcon Width="20" Height="20" Kind="Play" />
-                                        </Button>
-                                        <Button Command="{Binding DataContext.ProcessingManagerCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                                IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                                ToolTip="流程管理" Style="{StaticResource MaterialDesignIconButton}" 
-                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
-                                            <mat:PackIcon Width="20" Height="20" Kind="TransitConnectionVariant"/>
-                                        </Button>
-                                        <Button Command="{Binding DataContext.SetLightInfoCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                                IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                                ToolTip="灯光控制" Style="{StaticResource MaterialDesignIconButton}"
-                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
-                                            <mat:PackIcon Width="20" Height="20" Kind="lightbulbonoutline" />
-                                        </Button>
-                                        <!--<Button Command="{Binding DataContext.CalibrationCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                                ToolTip="标定校验" Style="{StaticResource MaterialDesignIconButton}" 
-                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
-                                            <mat:PackIcon Width="20" Height="20" Kind="ruler" />
-                                        </Button>-->
-                                        <Button Command="{Binding DataContext.RegionManagerCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                                IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
-                                                CommandParameter="{Binding}" Height="25" Width="25" Margin="20,5,0,5"
-                                                ToolTip="区域管理" Style="{StaticResource MaterialDesignIconButton}" 
-                                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
-                                            <mat:PackIcon Width="20" Height="20" Kind="ViewGridOutline" />
                                         </Button>
                                         <Button Command="{Binding DataContext.DelLocalizationCellCmd, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
                                                 IsEnabled="{Binding DataContext.IsChangeable, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType=ItemsControl}}"
@@ -270,7 +197,7 @@
                                         </Button>
                                     </StackPanel>
                                 </Grid>
-                                <local:MyHSmartWindowControlWPF HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Grid.Row="1">
+                                <local:MyHSmartWindowControlWPF HMouseDown="OnImageMouseDown" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Grid.Row="1">
                                     <i:Interaction.Triggers>
                                         <i:EventTrigger EventName="PreviewMouseRightButtonDown">
                                             <prism:InvokeCommandAction Command="{Binding HalconWindowInfo.PreviewMouseRightButtonDownCmd}"/>
@@ -298,7 +225,7 @@
                                         </ContextMenu>
                                     </local:MyHSmartWindowControlWPF.ContextMenu>
                                 </local:MyHSmartWindowControlWPF>
-                                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Orientation="Horizontal" Margin="5" Grid.Row="1">
+                                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Orientation="Horizontal" Margin="5" Grid.Row="1" IsHitTestVisible="False">
                                     <Label Content="行:" Foreground="LawnGreen"  Background="Transparent"  BorderThickness="0"></Label>
                                     <TextBlock Text="{Binding HalconWindowInfo.ShowRow}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
                                     <Label Content="列:" Foreground="LawnGreen" Background="Transparent"  BorderThickness="0"></Label>
@@ -310,8 +237,8 @@
                                     <Label Content="B:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>
                                     <TextBlock Text="{Binding HalconWindowInfo.ShowB}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Grid.Row="2" HorizontalAlignment="Right">
-                                    <TextBlock  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Margin="20,3">
+                                <WrapPanel Grid.Row="2" HorizontalAlignment="Right">
+                                    <TextBlock Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Margin="5,3">
                                         <Run>图片队列：</Run>
                                         <Run Text="{Binding QueueNum}"></Run>
                                     </TextBlock>
@@ -319,111 +246,130 @@
                                         <Run>良率：</Run>
                                         <Run Text="{Binding YieldRate}"></Run>
                                     </TextBlock>
-                                    <TextBlock  Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Margin="20,3">
+                                    <TextBlock Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Margin="5,3">
                                         <Run>运行时长：</Run>
                                         <Run Text="{Binding RunningDuration}"></Run>
                                     </TextBlock>
-                                </StackPanel>
+                                </WrapPanel>
                             </Grid>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-        </Grid>
-        <Grid x:Name="RightPanelToggleHost" Grid.Column="2" Width="22"
-              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
-            <Button VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
-                    Margin="0" Padding="0" MinHeight="0" Height="Auto" ToolTip="收起/展开侧边栏"
-                    Content="{Binding RightPanelToggleGlyph}" Command="{Binding ToggleRightPanelCmd}"
-                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-        </Grid>
-        <Popup x:Name="RightPanelPopup" IsOpen="{Binding IsRightPanelExpanded}" Placement="Left"
-               StaysOpen="True" AllowsTransparency="False" PopupAnimation="None"
-               PlacementTarget="{Binding ElementName=RightPanelToggleHost}">
-            <Border x:Name="RightPanelOverlay" Width="680" BorderThickness="1,0,0,0" BorderBrush="Gray"
+            <Border Grid.Column="1" Margin="4,2,2,2" BorderThickness="1"
+                    BorderBrush="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"
                     Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
-                <hc:TabControl VerticalAlignment="Stretch" Style="{StaticResource TabControlInLine}"
-                               Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
-            <hc:TabControl.ItemContainerStyle>
-                <Style TargetType="TabItem">
-                    <Setter Property="Height" Value="30"></Setter>
-                    <Setter Property="Background" Value="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="TabItem">
-                                <Border Background="Transparent" BorderBrush="Transparent">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" ContentSource="Header"/>
-                                </Border>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                    <Style.Triggers>
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter Property="Foreground" Value="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        </Trigger>
-                    </Style.Triggers>
-                </Style>
-            </hc:TabControl.ItemContainerStyle>
-            <hc:TabItem Header="日志">
-                <Grid Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="24"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <Grid Margin="8,2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="70"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="时间" VerticalAlignment="Center"
-                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                        <TextBlock Grid.Column="1" Text="信息" VerticalAlignment="Center"
-                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                    </Grid>
-                    <ScrollViewer x:Name="LogScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding Logs}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="8,4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="70"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Time}" VerticalAlignment="Top"
-                                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap"
-                                                   Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                </Grid>
-            </hc:TabItem>
-            <hc:TabItem Header="数据统计">
-
-            </hc:TabItem>
-            <hc:TabItem Header="项目配置">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <hc:TextBox hc:TitleElement.TitleWidth="70" hc:TitleElement.Title="项目脚本：" hc:TitleElement.TitlePlacement="Left" 
-                                    Margin="10" Width="250" HorizontalAlignment="Left" 
-                                    Text="{Binding proInfo.HDevProgramInfo.PositionScriptPath, Source={x:Static md:GlobalData.Instance}}"
-                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                                    Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
-                        <Button Command="{Binding SelectScriptCmd}" Width="25" Height="25" Margin="5" 
-                                ToolTip="选择脚本" Style="{StaticResource MaterialDesignIconButton}" 
-                                Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
-                            <mat:PackIcon Kind="script"  Width="20" Height="20"/>
-                        </Button>
-                    </StackPanel>
-                </StackPanel>
-            </hc:TabItem>
-                </hc:TabControl>
+                <TabControl x:Name="SideTabs" SelectedIndex="{Binding SelectedInspectorTab, Mode=TwoWay}"
+                            ItemContainerStyle="{StaticResource InspectorTab}" Padding="0" BorderThickness="0"
+                            Background="Transparent">
+                    <TabItem Header="窗口配置">
+                        <Grid>
+                            <TextBlock Text="请先添加窗口" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedCell}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <DockPanel>
+                                <DockPanel.Style>
+                                    <Style TargetType="DockPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedCell}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DockPanel.Style>
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedCell.CellName}" Margin="12,10,12,4"
+                                           FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis"
+                                           Foreground="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <TabControl x:Name="ManagementTabs" SelectedIndex="{Binding SelectedManagementTab, Mode=TwoWay}"
+                                            ItemContainerStyle="{StaticResource ManagementTabHeader}" FocusVisualStyle="{x:Null}">
+                                    <TabControl.Template>
+                                        <ControlTemplate TargetType="TabControl">
+                                            <DockPanel KeyboardNavigation.TabNavigation="Local">
+                                                <Border DockPanel.Dock="Top" Margin="12,4,12,4" Padding="2" CornerRadius="6"
+                                                        Background="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}">
+                                                    <UniformGrid Rows="1" IsItemsHost="True" KeyboardNavigation.TabIndex="1"
+                                                                 KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                                                </Border>
+                                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"
+                                                                  KeyboardNavigation.TabIndex="2"/>
+                                            </DockPanel>
+                                        </ControlTemplate>
+                                    </TabControl.Template>
+                                    <TabItem Header="流程管理">
+                                        <Grid IsEnabled="{Binding IsChangeable}">
+                                            <panels:ProcessingView DataContext="{Binding ProcessingPanel}"/>
+                                        </Grid>
+                                    </TabItem>
+                                    <TabItem Header="区域管理">
+                                        <Grid IsEnabled="{Binding IsChangeable}">
+                                            <panels:RegionManagerView DataContext="{Binding RegionPanel}"/>
+                                        </Grid>
+                                    </TabItem>
+                                </TabControl>
+                            </DockPanel>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="项目配置">
+                        <DockPanel VerticalAlignment="Top" Margin="12,14" IsEnabled="{Binding IsChangeable}">
+                            <Button DockPanel.Dock="Right" Command="{Binding SelectScriptCmd}" Width="28" Height="28" Margin="6,0,0,0"
+                                    ToolTip="选择脚本" Style="{StaticResource MaterialDesignIconButton}"
+                                    Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                                <mat:PackIcon Kind="Script" Width="20" Height="20"/>
+                            </Button>
+                            <hc:TextBox hc:TitleElement.TitleWidth="70" hc:TitleElement.Title="项目脚本：" hc:TitleElement.TitlePlacement="Left"
+                                        Text="{Binding proInfo.HDevProgramInfo.PositionScriptPath, Source={x:Static md:GlobalData.Instance}}"
+                                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                        </DockPanel>
+                    </TabItem>
+                    <TabItem Header="日志">
+                        <Grid Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="24"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Grid Margin="8,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="70"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="时间" VerticalAlignment="Center"
+                                           Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                <TextBlock Grid.Column="1" Text="信息" VerticalAlignment="Center"
+                                           Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                            </Grid>
+                            <ScrollViewer x:Name="LogScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding Logs}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="8,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="70"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Time}" VerticalAlignment="Top"
+                                                           Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap"
+                                                           Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </TabItem>
+                </TabControl>
             </Border>
-        </Popup>
         </Grid>
         <Border Grid.Row="2" Height="28" Padding="12,0"
                 BorderThickness="0,1,0,0"

@@ -44,16 +44,6 @@
                         <TextBlock Text="&#xe841;" FontFamily="{StaticResource Icon}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Center"></TextBlock>
                     </MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="标注界面" Command="{Binding SwitchCmd}" CommandParameter="LabelingView">
-                    <MenuItem.Icon>
-                        <TextBlock Text="&#xe822;" FontFamily="{StaticResource Icon}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Center"></TextBlock>
-                    </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="测试界面" Command="{Binding SwitchCmd}" CommandParameter="HalconTestView">
-                    <MenuItem.Icon>
-                        <TextBlock Text="&#xe850;" FontFamily="{StaticResource Icon}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Center"></TextBlock>
-                    </MenuItem.Icon>
-                </MenuItem>
             </MenuItem>
             <MenuItem Header=" 功能(F)" Height="40" Margin="0,0,20,0">
                 <MenuItem.ItemContainerStyle>
@@ -63,19 +53,9 @@
                         <Setter Property="Foreground" Value="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"/>
                     </Style>
                 </MenuItem.ItemContainerStyle>
-                <MenuItem Header="相机配置" Command="{Binding OpenCameraWindowCmd}">
-                    <MenuItem.Icon>
-                        <TextBlock Text="&#xe84d;" FontFamily="{StaticResource Icon}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Center"></TextBlock>
-                    </MenuItem.Icon>
-                </MenuItem>
                 <MenuItem Header="扫码配置" Command="{Binding OpenScannerViewCmd}" CommandParameter="">
                     <MenuItem.Icon>
                         <TextBlock Text="&#xe842;" FontFamily="{StaticResource Icon}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Center"></TextBlock>
-                    </MenuItem.Icon>
-                </MenuItem>
-                <MenuItem Header="modbus测试" Command="{Binding OpenDialogCmd}" CommandParameter="ModbusTestView">
-                    <MenuItem.Icon>
-                        <TextBlock Text="&#xe84f;" FontFamily="{StaticResource Icon}" FontSize="18" VerticalAlignment="Center" HorizontalAlignment="Center"></TextBlock>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="一键备份" Command="{Binding OpenDialogCmd}" CommandParameter="BackupView">

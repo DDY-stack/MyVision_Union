@@ -8,8 +8,6 @@ namespace OnnxLibary
     [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
     [JsonDerivedType(typeof(PatchCore), typeDiscriminator: "PatchCore")]
     [JsonDerivedType(typeof(EfficientAD), typeDiscriminator: "EfficientAD")]
-    [JsonDerivedType(typeof(VitPose), typeDiscriminator: "VitPose")]
-    [JsonDerivedType(typeof(HrnetCurveHeatmap), typeDiscriminator: "HrnetCurveHeatmap")]
     public interface IOnnxBase
     {
         public int tensorH { get; set; }//张量第三维，代表图像高度

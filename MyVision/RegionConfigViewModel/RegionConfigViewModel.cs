@@ -52,75 +52,20 @@ namespace MyVision.RegionConfigViewModel
             set { SetProperty(ref previewStatus, value); }
         }
 
-        (int Row, int Column, int Width, int Height) previewSource;
-        (double Row, double Column)? previewPointer;
         internal event Action PreviewReplaced;
-        bool showMachineCoordinates;
-        public bool ShowMachineCoordinates
-        {
-            get => showMachineCoordinates;
-            set => SetProperty(ref showMachineCoordinates, value, RefreshMachineCoordinates);
-        }
-
-        string machineCoordinateText = "";
-        public string MachineCoordinateText
-        {
-            get => machineCoordinateText;
-            private set => SetProperty(ref machineCoordinateText, value);
-        }
-
-        internal string FormatMachineCoordinates(double row, double column)
-        {
-            var template = RegionInfo.TemplateMatchingInfo;
-            var calibration = template.AutoCalibration;
-            if (!calibration.IsValidFor(template))
-                return "当前相机尚无有效九点标定";
-            if (previewSource.Width == 0 || previewSource.Height == 0)
-                return "请加载标定相机的原图";
-            if (calibration.ImageWidth != previewSource.Width || calibration.ImageHeight != previewSource.Height)
-                return "原图尺寸与九点标定不一致";
-
-            var (x, y) = calibration.Transform(row + previewSource.Row, column + previewSource.Column);
-            return double.IsFinite(x) && double.IsFinite(y) ? $"机械 X:{x:F4}  Y:{y:F4}" : "机械坐标无效";
-        }
-
-        internal void UpdatePreviewPointer(double row, double column)
-        {
-            previewPointer = (row, column);
-            RefreshMachineCoordinates();
-        }
-
-        internal void RefreshMachineCoordinates()
-        {
-            if (!ShowMachineCoordinates)
-                return;
-
-            MachineCoordinateText = previewPointer is { } point
-                && HalconWindowInfo.MyImageWidth.Length == 1 && HalconWindowInfo.MyImageHeight.Length == 1
-                && point.Row >= 0 && point.Row < HalconWindowInfo.MyImageHeight.I
-                && point.Column >= 0 && point.Column < HalconWindowInfo.MyImageWidth.I
-                ? FormatMachineCoordinates(point.Row, point.Column)
-                : "机械 X:—  Y:—";
-        }
-
-        Dictionary<int, string> ViewDic = new Dictionary<int, string>();
-
         public bool _isRegionManagerUpDate = false;
         private bool _suppressModeChanged;
         private bool _dialogClosed;
+        private bool _loadedFullImage;
 
-        public DelegateCommand ModeChangedCmd { get; set; }
         public DelegateCommand ClearReduceRegionCmd { get; set; }
         public DelegateCommand PaintReduceRegionCmd { get; set; }
-        public DelegateCommand PersonalizationCmd { get; set; }
 
         public RegionConfigViewModel(IRegionManager regionManager, IDialogService dialogService)
         {
             _regionManager = regionManager.CreateRegionManager();
             _dialogService = dialogService;
             Title = "区域参数";
-            CreateDic();
-            ModeChangedCmd = new DelegateCommand(ModeChanged);
             PaintReduceRegionCmd = new DelegateCommand(PaintReduceRegion);
             HalconWindowInfo.LoadImageCmd = new DelegateCommand(() =>
             {
@@ -128,11 +73,8 @@ namespace MyVision.RegionConfigViewModel
                 HalconWindowInfo.LoadImage();
                 if (!ReferenceEquals(previousImage, HalconWindowInfo.MyImage))
                 {
-                    previewSource = HalconWindowInfo.MyImageWidth.Length == 1 && HalconWindowInfo.MyImageHeight.Length == 1
-                        ? (0, 0, HalconWindowInfo.MyImageWidth.I, HalconWindowInfo.MyImageHeight.I)
-                        : default;
-                    previewPointer = null;
-                    RefreshMachineCoordinates();
+                    _loadedFullImage = true;
+                    CropLoadedGuangxunPreview();
                     PreviewReplaced?.Invoke();
                 }
                 if (HalconWindowInfo.MyImage != null && HalconWindowInfo.MyImage.IsInitialized())
@@ -155,23 +97,6 @@ namespace MyVision.RegionConfigViewModel
                 HalconWindowInfo.ReduceRoiList.Clear();
                 SyncReduceRois();
                 DisplayReducePreview();
-            });
-            PersonalizationCmd = new DelegateCommand(() =>
-            {
-                try
-                {
-                    DialogParameters dialogParameters = new DialogParameters();
-                    dialogParameters.Add("RegionInfo", RegionInfo);
-                    dialogParameters.Add("HalconWindowInfo", HalconWindowInfo);
-                    dialogParameters.Add("LocalizationCellInfo", GlobalData.Instance.proInfo.LocalizationCellInfos
-                        .FirstOrDefault(c => c.HalconWindowInfo.Regions.Contains(RegionInfo)));
-                    dialogService.Show("PersonalizationView", dialogParameters, callback => { });
-
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(ex.Message);
-                }
             });
         }
 
@@ -207,7 +132,32 @@ namespace MyVision.RegionConfigViewModel
         {
             RegionInfo.ReduceRois.Clear();
             RegionInfo.ReduceRois.AddRange(HalconWindowInfo.ReduceRoiList);
-            RegionInfo.ImageDiffInfo?.ClearCache();
+        }
+
+        void CropLoadedGuangxunPreview()
+        {
+            if (!_loadedFullImage || !GuangxunToolInfo.Supports(RegionInfo.ModeIndex))
+                return;
+            _loadedFullImage = false;
+            try
+            {
+                using var crop = RegionInfo.GetConfigurationImage(HalconWindowInfo.MyImage);
+                if (crop.IsInitialized() && HalconWindowInfo.ShowImage(crop))
+                {
+                    HalconWindowInfo.DisplayReduceRegions();
+                    HalconWindowInfo.WindowControlWPF.SetFullImagePart();
+                    PreviewStatus = "";
+                    return;
+                }
+                PreviewStatus = "所选图像与工作区域没有交集。请加载与该区域对应的工位图。";
+            }
+            catch (Exception ex)
+            {
+                PreviewStatus = "准备区域预览失败：" + ex.Message;
+            }
+            HalconWindowInfo.MyImage?.Dispose();
+            HalconWindowInfo.MyImage = new HObject();
+            HalconWindowInfo.WindowControlWPF?.HalconWindow?.ClearWindow();
         }
 
         void PaintReduceRegion()
@@ -256,16 +206,6 @@ namespace MyVision.RegionConfigViewModel
             }
         }
 
-        void CreateDic()
-        {
-            ViewDic.Add(0, "GetImageModeView");
-            ViewDic.Add(1, "DeepLearningModeView");
-            ViewDic.Add(2, "FindModelModeView");
-            ViewDic.Add(3, "HDevProcedureModeView");
-            ViewDic.Add(4, "ImageDiffModeView");
-            ViewDic.Add(5, "GrabEdgeModeView");
-        }
-
         void ModeChanged()
         {
             if (_suppressModeChanged)
@@ -279,19 +219,23 @@ namespace MyVision.RegionConfigViewModel
                     RegionManager.UpdateRegions();
                     _isRegionManagerUpDate = true;
                 }
-                if (RegionInfo.ModeIndex == 5)
+                string view = RegionInfo.ModeIndex switch
                 {
-                    if (!RegionInfo.DeepLearningInfo.IsGrabEdgeAlgorithm)
-                        RegionInfo.DeepLearningInfo.AlgorithmIndex = 3;
-                }
-                else if (RegionInfo.ModeIndex == 1 && RegionInfo.DeepLearningInfo.IsGrabEdgeAlgorithm)
-                    RegionInfo.DeepLearningInfo.AlgorithmIndex = 0;
+                    1 => "DeepLearningModeView",
+                    2 => "FindModelModeView",
+                    GoldWireInfo.ToolId => "GoldWireView",
+                    var mode when GuangxunToolInfo.Supports(mode) => "GuangxunToolView",
+                    _ => null
+                };
+                if (view == null)
+                    return;
+                CropLoadedGuangxunPreview();
                 var parameters = new NavigationParameters();
                 parameters.Add("RegionInfo", RegionInfo);
                 parameters.Add("IRegionManager", _regionManager);
                 parameters.Add("HalconWindowInfo", HalconWindowInfo);
                 parameters.Add("RegionConfig", this);
-                _regionManager.RequestNavigate("ModeRegion", ViewDic[RegionInfo.ModeIndex], parameters);
+                _regionManager.RequestNavigate("ModeRegion", view, parameters);
             }
             catch (Exception ex)
             {
@@ -303,27 +247,13 @@ namespace MyVision.RegionConfigViewModel
         void OnRegionInfoPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(RegionInfo.ModeIndex))
-            {
-                if (RegionInfo.ModeIndex != 2)
-                    ShowMachineCoordinates = false;
                 ModeChanged();
-            }
         }
 
         void UnsubscribeRegionInfo()
         {
             if (regionInfo != null)
-            {
                 regionInfo.PropertyChanged -= OnRegionInfoPropertyChanged;
-                if (regionInfo.TemplateMatchingInfo is { } template)
-                    template.PropertyChanged -= OnTemplateMatchingInfoPropertyChanged;
-            }
-        }
-
-        void OnTemplateMatchingInfoPropertyChanged(object sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName == nameof(RegionInfo.TemplateMatchingInfo.IsLocateMode) && !RegionInfo.TemplateMatchingInfo.IsLocateMode)
-                ShowMachineCoordinates = false;
         }
 
         public override void OnDialogClosed()
@@ -331,6 +261,7 @@ namespace MyVision.RegionConfigViewModel
             try
             {
                 _dialogClosed = true;
+                PreviewReplaced?.Invoke();
                 UnsubscribeRegionInfo();
                 _isRegionManagerUpDate = false;
                 SyncReduceRois();
@@ -355,17 +286,12 @@ namespace MyVision.RegionConfigViewModel
             try
             {
                 _dialogClosed = false;
+                _loadedFullImage = false;
                 UnsubscribeRegionInfo();
                 _isRegionManagerUpDate = false;
                 _suppressModeChanged = true;
                 RegionInfo = parameters.GetValue<RegionInfo>("RegionInfo");
-                previewSource = parameters.GetValue<(int Row, int Column, int Width, int Height)>("PreviewSource");
-                previewPointer = null;
-                ShowMachineCoordinates = false;
-                RegionInfo.NormalizeMode();
                 RegionInfo.PropertyChanged += OnRegionInfoPropertyChanged;
-                if (RegionInfo.TemplateMatchingInfo is { } template)
-                    template.PropertyChanged += OnTemplateMatchingInfoPropertyChanged;
                 // 参数预览独立持有图像，关闭窗口不会释放主窗口或调用方的图像。
                 HalconWindowInfo.MyImage?.Dispose();
                 HalconWindowInfo.MyImage = new HObject();

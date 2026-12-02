@@ -480,13 +480,7 @@ namespace MyVision.Models.Structures
         public void ClearReduceDrawingObjects()
         {
             foreach (var roi in DrawingObjList.Where(roi => roi.IsReduce).ToList())
-            {
-                roi.DrawingObject?.ClearDrawingObject();
-                roi.DrawingObject?.Dispose();
-                DrawingObjList.Remove(roi);
-                if (ReferenceEquals(SelectDrawingObj, roi))
-                    SelectDrawingObj = null;
-            }
+                RemoveDrawing(roi);
             editingReduceSources.Clear();
         }
 
@@ -515,18 +509,25 @@ namespace MyVision.Models.Structures
                     MessageBox.Show("请先选中要删除的ROI");
                     return;
                 }
-                DrawingObjList.Remove(target);
+                RemoveDrawing(target);
                 SelectDrawingObj = null;
-                if (target.DrawingObject != null)
-                {
-                    target.DrawingObject.ClearDrawingObject();
-                    target.DrawingObject.Dispose();
-                }
             }
             catch (Exception e)
             {
                 MessageBox.Show(e.Message);
             }
+        }
+
+        internal void RemoveDrawing(RoiInfo target)
+        {
+            if (!DrawingObjList.Remove(target))
+                return;
+            if (ReferenceEquals(SelectDrawingObj, target))
+                SelectDrawingObj = null;
+            var handle = target.DrawingObject;
+            target.DrawingObject = null;
+            using (handle)
+                handle?.ClearDrawingObject();
         }
 
         RoiInfo ResolveCurrentRoi()

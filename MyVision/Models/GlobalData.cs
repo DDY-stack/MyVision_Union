@@ -28,20 +28,12 @@ namespace MyVision.Models
             get { return _proInfo; }
             set
             {
-                if (ReferenceEquals(_proInfo, value))
-                    return;
-                if (_proInfo?.LocalizationCellInfos != null)
-                {
-                    foreach (var cell in _proInfo.LocalizationCellInfos)
-                    {
-                        if (cell?.HalconWindowInfo?.Regions == null)
-                            continue;
-                        foreach (var region in cell.HalconWindowInfo.Regions)
-                            region?.ImageDiffInfo?.ClearCache();
-                    }
-                }
-                SetProperty(ref _proInfo, value);
-                LightService.ApplyProject(value);
+                var previous = _proInfo;
+                if (SetProperty(ref _proInfo, value) && previous?.LocalizationCellInfos != null)
+                    foreach (var cell in previous.LocalizationCellInfos)
+                        if (cell?.HalconWindowInfo?.Regions != null)
+                            foreach (var region in cell.HalconWindowInfo.Regions)
+                                region?.DisposeInspectionModels();
             }
         }
 

@@ -1,4 +1,3 @@
-using MyVision.Models.Personalized;
 using Prism.Mvvm;
 using System;
 using System.Collections.Generic;
@@ -143,29 +142,6 @@ namespace MyVision.Models
         {
             get { return resultWaitTimeoutSeconds; }
             set { SetProperty(ref resultWaitTimeoutSeconds, value); }
-        }
-
-        private string cameraType = "HikVision";
-        /// <summary>
-        /// 当前枚举用的相机品牌
-        /// </summary>
-        public string CameraType
-        {
-            get { return cameraType; }
-            set { SetProperty(ref cameraType, string.IsNullOrWhiteSpace(value) ? "HikVision" : value); }
-        }
-
-        private string freeTcpListenIp = "0.0.0.0";
-        public string FreeTcpListenIp
-        {
-            get => freeTcpListenIp;
-            set => SetProperty(ref freeTcpListenIp, value ?? "0.0.0.0");
-        }
-        private int freeTcpPort = 8053;
-        public int FreeTcpPort
-        {
-            get => freeTcpPort;
-            set => SetProperty(ref freeTcpPort, value);
         }
 
         private bool isTcpLongConnection = false;

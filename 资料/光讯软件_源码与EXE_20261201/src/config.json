@@ -1,0 +1,279 @@
+{
+  "version": "1.0",
+  "active_module": "cocjiban",
+  "bmdianqiyuanjian": {
+    "view": "AN1",
+    "templates": {
+      "AN1": "F:/光讯/光讯软件/现成模型参数/BMDIANQIYUANJIAN/AN1_模板.npz",
+      "AN2": "",
+      "AN3": "",
+      "DIANQIYUANJIAN1": "",
+      "DIANQIYUANJIAN2": ""
+    },
+    "output_dir": "F:/光讯/AN/AN_apptest/AN1_output",
+    "silver_area": {
+      "0e2104e9e83703ac4dede70a2fd169135ec073c19642ef87f9126920bcdfb005": 200
+    }
+  },
+  "board": {
+    "name": "TIA",
+    "reference_image": "F:/光讯/TIA_roi/app_test/data_1/OK/11.11_1_TIA1.bmp",
+    "reference_json": "F:/光讯/TIA_roi/app_test/data_1/OK/11.11_1_TIA1.json",
+    "roi_label": "detect",
+    "inset": {
+      "top": 109,
+      "bottom": 102,
+      "left": 101,
+      "right": 118
+    }
+  },
+  "padim": {
+    "backbone": "resnet18",
+    "layers": [
+      "layer1",
+      "layer2",
+      "layer3"
+    ],
+    "n_features": 100,
+    "target_size": [
+      950,
+      760
+    ]
+  },
+  "detect": {
+    "threshold": 0.3,
+    "auto_threshold": true,
+    "threshold_ratio": 0.3
+  },
+  "diff": {
+    "template_dir": "F:/光讯/GUIGUANG_roi2/app_test/CHAFEN/data_1_model",
+    "pct": 99.7,
+    "min_area": 60.0,
+    "open_k": 3,
+    "max_aspect": 0.0
+  },
+  "guiguang_padim": {
+    "board": {
+      "name": "GUIGUANG_PaDiM",
+      "reference_image": "F:/光讯/GUIGUANG_roi2/app_test/padim/OK/11.11_2.bmp",
+      "reference_json": "F:/光讯/GUIGUANG_roi2/app_test/padim/OK/11.11_2.json",
+      "roi_label": "detect",
+      "inset": {
+        "top": 135,
+        "bottom": 103,
+        "left": 0,
+        "right": 103
+      }
+    },
+    "padim": {
+      "backbone": "resnet18",
+      "layers": [
+        "layer1",
+        "layer2",
+        "layer3"
+      ],
+      "n_features": 50,
+      "target_size": [
+        1000,
+        800
+      ]
+    },
+    "detect": {
+      "threshold": 0.3,
+      "auto_threshold": true,
+      "threshold_ratio": 0.3
+    }
+  },
+  "geliqi": {
+    "patchcore": {
+      "backbone": "wide_resnet50_2",
+      "layers": [
+        "layer2",
+        "layer3"
+      ],
+      "coreset_sampling_ratio": 0.1,
+      "num_neighbors": 9,
+      "target_size": [
+        256,
+        256
+      ]
+    },
+    "detect": {
+      "threshold": 0.5,
+      "auto_threshold": true,
+      "threshold_ratio": 0.3
+    }
+  },
+  "toujing": {
+    "crop": {
+      "boxes_file": "",
+      "src_folder": "",
+      "out_folder": ""
+    },
+    "patchcore": {
+      "backbone": "wide_resnet50_2",
+      "layers": [
+        "layer2",
+        "layer3"
+      ],
+      "coreset_sampling_ratio": 0.1,
+      "num_neighbors": 9,
+      "target_size": [
+        256,
+        256
+      ]
+    },
+    "detect": {
+      "threshold": 0.5,
+      "auto_threshold": true,
+      "threshold_ratio": 0.3
+    }
+  },
+  "bmjsz": {
+    "patchcore": {
+      "backbone": "wide_resnet50_2",
+      "layers": [
+        "layer2",
+        "layer3"
+      ],
+      "coreset_sampling_ratio": 0.1,
+      "num_neighbors": 9,
+      "target_size": [
+        256,
+        256
+      ]
+    },
+    "detect": {
+      "threshold": 0.5,
+      "auto_threshold": true,
+      "threshold_ratio": 0.3
+    }
+  },
+  "pd": {
+    "register": {
+      "reference_image": "F:/光讯/展示/A/OK/11.16_3_PD1.bmp",
+      "jianjie_bbox": [
+        291,
+        294,
+        485,
+        1449
+      ],
+      "boxes": [
+        [
+          286,
+          437,
+          332,
+          495
+        ],
+        [
+          281,
+          707,
+          327,
+          766
+        ],
+        [
+          278,
+          977,
+          325,
+          1037
+        ],
+        [
+          276,
+          1247,
+          322,
+          1302
+        ]
+      ],
+      "roi_size": 60,
+      "clahe": {
+        "clipLimit": 3.0,
+        "tileGridSize": [
+          16,
+          16
+        ]
+      },
+      "jianjie_polygon": [
+        [
+          302,
+          294
+        ],
+        [
+          485,
+          296
+        ],
+        [
+          472,
+          1449
+        ],
+        [
+          291,
+          1446
+        ]
+      ]
+    },
+    "patchcore": {
+      "backbone": "wide_resnet50_2",
+      "layers": [
+        "layer2",
+        "layer3"
+      ],
+      "coreset_sampling_ratio": 0.1,
+      "num_neighbors": 9,
+      "target_size": [
+        256,
+        256
+      ]
+    },
+    "detect": {
+      "threshold": 0.5,
+      "auto_threshold": true,
+      "threshold_ratio": 0.3
+    }
+  },
+  "cocjiban": {
+    "register": {
+      "reference_image": "F:/光讯/展示/A/OK/11.14_1_COCJIBAN1.bmp",
+      "boxes": [
+        [
+          1279,
+          153,
+          2120,
+          386
+        ],
+        [
+          1297,
+          159,
+          2135,
+          391
+        ]
+      ],
+      "search": 100,
+      "score_th": 0.55,
+      "margin": [
+        120,
+        30,
+        120,
+        120
+      ]
+    },
+    "patchcore": {
+      "backbone": "resnet18",
+      "layers": [
+        "layer2",
+        "layer3"
+      ],
+      "coreset_sampling_ratio": 0.1,
+      "num_neighbors": 9,
+      "target_size": [
+        232,
+        832
+      ]
+    },
+    "detect": {
+      "threshold": 0.5,
+      "auto_threshold": true,
+      "threshold_ratio": 0.3
+    }
+  },
+  "module": "TIA"
+}

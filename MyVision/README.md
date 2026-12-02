@@ -1,4 +1,19 @@
 # 视觉工具
-RegionManagerView里的TabControl记得添加
-RegionConfigViewModel中CreateDic记得添加
-RegionConfigView的ComboBox记得添加
+
+生产检测通过普通 TCP 接收上位机提供的图片路径。默认监听端口为 `8052`。工位在「流程管理」中启用 TCP，在「区域管理」中绑定图像 ID 并选择检测工具。离线单图和文件夹测试使用同一套区域检测逻辑。
+
+- **模型推理**支持 YOLO 检测、分割和分类，以及 PatchCore、EfficientAD 异常检测。
+- **模板匹配**支持模板制作、匹配、偏移判定和模板瑕疵检查。
+- **金线检测**串联 HRNet 分割和随机森林形状分类。
+- **PaDiM 异常检测**适用于 TIA 和硅光。选择完整训练目录，包含 `padim.pt`、`config.json`、`threshold.json` 及配准参考文件。
+- **光讯 PatchCore 异常检测**按模型包的整图异常分数判定。隔离器、金手指和单颗透镜使用单件 ROI；PD、COC 极板需要包含定位结构的原图，工具会分别裁出四个波导口或两块芯片。选择含 `patchcore.pt`、工件配置及阈值的训练目录。
+- **灰度模板差分**加载由 OK 参考图建立的差分模板目录。百分位、最小面积、开运算核和最大长宽比留空时读取模板包中的参数。
+- **板面元件检测**按视图加载 `.npz` 模板。AN1 路径留空时使用内置模板。现场银胶检测还需要匹配的同名 `.silver.npz` 标定文件。
+
+在「区域管理」中添加工作区域，绑定图像 ID 后选择工具。在区域参数页选择工件、载入模型或模板，然后点试运行。需要配准的工具应使用与参考图一致的视野。屏蔽区会在输入图上填灰。试跑和生产使用相同的裁图和判定路径，缺陷框在工位图上按原位置显示。
+
+四个光讯工具使用本机 Python 解释器。差分和元件检测需要 NumPy、OpenCV 和 Pillow；PaDiM 和光讯 PatchCore 还需要 PyTorch、torchvision 和 anomalib 2.4.1。程序自动查找已安装的环境，也可在工具参数页指定 `python.exe`，或设置 `MYVISION_GUANGXUN_PYTHON`。部署依赖见 `Assets/Guangxun/studio/requirements.txt`。已训练模型可离线推理。
+
+参数页的现场工作台可建立模板、标注配准区域或训练异常模型。完成后在 MyVision 选取工作台导出的模型目录或模板文件。离线训练使用随发布文件复制的骨干权重缓存，也可用 `MYVISION_GUANGXUN_CACHE` 指向现场软件的 `model_cache` 目录。PaDiM 和光讯 PatchCore 的判定阈值留空时使用本模型训练时标定的值。
+
+旧配方沿用工具编号 `1`（模型推理）和 `2`（模板匹配）。已移除工具的区域保留 ROI 和图像 ID，加载后需要重新选择工具或停用。启用且仍待配置的区域在匹配到图像 ID 时判为 NG。

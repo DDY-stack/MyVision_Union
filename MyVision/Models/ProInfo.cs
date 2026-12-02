@@ -23,16 +23,6 @@ namespace MyVision.Models
             set { SetProperty(ref localizationCellInfos, value); }
         }
 
-        private ObservableCollection<CameraInfo> needOpenedCameraList = new ObservableCollection<CameraInfo>();
-        /// <summary>
-        /// 默认开启的相机列表(用它替换CameraSerialNumber)
-        /// </summary>
-        public ObservableCollection<CameraInfo> NeedOpenedCameraList
-        {
-            get { return needOpenedCameraList; }
-            set { SetProperty(ref needOpenedCameraList, value); }
-        }
-
         private HDevProgramInfo hDevProgramInfo = new HDevProgramInfo();
         /// <summary>
         /// 项目脚本

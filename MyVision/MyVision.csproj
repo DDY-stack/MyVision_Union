@@ -15,14 +15,21 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Resource\MyV.ico" />
+    <None Update="Assets\GoldWire\**\*.onnx;Assets\GoldWire\**\model_io.json"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Assets\Guangxun\**\*.py;Assets\Guangxun\**\*.npz;Assets\Guangxun\**\requirements.txt"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Only offline training needs the vendor's ImageNet backbone cache. -->
+    <Content Include="..\资料\光讯软件_源码与EXE_20261201\app\model_cache\hf\**\*"
+             Link="Assets\Guangxun\studio\model_cache\hf\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
     <PackageReference Include="HandyControl" Version="3.5.1" />
-    <PackageReference Include="HslCommunication" Version="11.8.2" />
     <PackageReference Include="MaterialDesignThemes" Version="5.3.1" />
     <PackageReference Include="Microsoft-WindowsAPICodePack-Shell" Version="1.1.5" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.1" />
     <PackageReference Include="NLog" Version="6.1.1" />
     <PackageReference Include="OpenCvSharp4.Windows" Version="4.9.0.20240103" />
     <PackageReference Include="Prism.DryIoc" Version="8.1.97" />
@@ -30,6 +37,8 @@
     <PackageReference Include="System.Management" Version="10.0.7" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="TcpInspectionChecks" />
+    <InternalsVisibleTo Include="WorkPanelChecks" />
     <ProjectReference Include="..\MyLibrary0\MyLibrary0.csproj" />
     <ProjectReference Include="..\OnnxLibary\OnnxLibary.csproj" />
   </ItemGroup>
@@ -40,23 +49,11 @@
     <Content Include="Libs\hdevenginedotnetxl.dll">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
-    <Content Include="Libs\MvCameraControl.Net.dll">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Libs\GxIAPINET.dll">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Reference Include="GxIAPINET">
-      <HintPath>Libs\GxIAPINET.dll</HintPath>
-    </Reference>
     <Reference Include="halcondotnetxl">
       <HintPath>Libs\halcondotnetxl.dll</HintPath>
     </Reference>
     <Reference Include="hdevenginedotnetxl">
       <HintPath>Libs\hdevenginedotnetxl.dll</HintPath>
-    </Reference>
-    <Reference Include="MvCameraControl.Net">
-      <HintPath>Libs\MvCameraControl.Net.dll</HintPath>
     </Reference>
     <Resource Include="Resource\iconfont.ttf">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>

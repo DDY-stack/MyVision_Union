@@ -6,8 +6,8 @@ dotnet run --project tests/ContourEditorUiChecks/ContourEditorUiChecks.csproj
 ```
 
 The harness creates an isolated WPF application and synthetic image. It opens the
-template editor without starting the main application, cameras, lights, or project
-services. It verifies native HALCON window initialization, the two-button contour
+template editor without starting the main application or its project services.
+It verifies native HALCON window initialization, the two-button contour
 editor, removal of extra controls and help text, WPF bindings, conversion preserving
 the original region boundary, mouse erasing and release endpoints, erasing every
 path without falling back to region modeling, regenerating the original boundary,

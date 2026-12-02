@@ -12,7 +12,7 @@ namespace MyVision.ViewModels
 {
     public class MainWindowViewModel : BindableBase
     {
-        private string _title = "MyVision V0.9.0";
+        private string _title = "MyVision V0.9.2";
         public string Title
         {
             get { return _title; }
@@ -22,23 +22,18 @@ namespace MyVision.ViewModels
         public IRegionManager regionManager { get; set; }
         public IDialogService dialogService { get; set; }
 
-        private readonly DialogCacheService _dialogCacheService;
         public DelegateCommand EventLoadedCmd { get; set; }
         public DelegateCommand<string> SwitchCmd { get; set; }
         public DelegateCommand OpenScannerViewCmd { get; set; }
-        public DelegateCommand OpenCameraWindowCmd { get; set; }
         public DelegateCommand<string> OpenDialogCmd { get; set; }
         public DelegateCommand BackupCmd { get; set; }
         public DelegateCommand OpenLogCmd { get; set; }
 
         public MainWindowViewModel(IRegionManager regionManager,
-            IDialogService dialogService,
-            DialogCacheService dialogCacheService)
+            IDialogService dialogService)
         {
             this.regionManager = regionManager;
             this.dialogService = dialogService;
-            this._dialogCacheService = dialogCacheService;
-
 
             GlobalData.Instance.ApplyTheme();
 
@@ -65,10 +60,6 @@ namespace MyVision.ViewModels
                 regionManager.RequestNavigate("ContentRegion", str);
             });
             OpenDialogCmd = new DelegateCommand<string>(OpenDialog);
-            OpenCameraWindowCmd = new DelegateCommand(() =>
-            {
-                _dialogCacheService.Show("CameraView", "hide");
-            });
             OpenLogCmd = new DelegateCommand(() =>
             {
                 try

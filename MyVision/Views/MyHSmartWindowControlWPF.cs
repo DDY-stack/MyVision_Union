@@ -1,10 +1,5 @@
 ﻿using HalconDotNet;
 using MyVision.Models.Structures;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -14,12 +9,9 @@ namespace MyVision.Views
     {
         bool _graphicsStackParamApplied;
 
-        public static event EventHandler HSmartPointerPressed;
-
         public MyHSmartWindowControlWPF() : base()
         {
             Loaded += OnControlLoaded;
-            HMouseDown += (_, _) => HSmartPointerPressed?.Invoke(this, EventArgs.Empty);
         }
 
         void OnControlLoaded(object sender, RoutedEventArgs e)
@@ -61,10 +53,6 @@ namespace MyVision.Views
             else if (DataContext is RegionConfigViewModel.MakeTemplateViewModel makeVm)
             {
                 makeVm.HalconWindowInfo.WindowControlWPF = this;
-            }
-            else if (DataContext is ViewModels.AutoCalibrationViewModel calibrationVm)
-            {
-                calibrationVm.HalconWindowInfo.WindowControlWPF = this;
             }
             else if (DataContext is RegionConfigViewModel.RegionConfigViewModel viewmodel)
             {

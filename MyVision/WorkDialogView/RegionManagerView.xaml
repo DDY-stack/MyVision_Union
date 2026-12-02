@@ -1,41 +1,40 @@
-﻿<UserControl x:Class="MyVision.WorkDialogView.RegionManagerView"
+<UserControl x:Class="MyVision.WorkDialogView.RegionManagerView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:MyVision.WorkDialogView"
              xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:mat="http://materialdesigninxaml.net/winfx/xaml/themes"
              xmlns:md="clr-namespace:MyVision.Models"
-             MinWidth="860" FontFamily="Microsoft YaHei UI" FontSize="12"
+             FontFamily="Microsoft YaHei UI" FontSize="13"
              Background="{DynamicResource RegionPage}" Foreground="{DynamicResource RegionText}">
     <UserControl.Resources>
         <local:ListToStringConverter x:Key="ListConverter"/>
         <local:RegionModeNameConverter x:Key="ModeName"/>
         <SolidColorBrush x:Key="RegionPage" Color="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
-        <SolidColorBrush x:Key="RegionSurface" Color="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
+        <SolidColorBrush x:Key="RegionSurface" Color="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"/>
         <SolidColorBrush x:Key="RegionText" Color="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
         <SolidColorBrush x:Key="RegionMuted" Color="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Opacity="0.78"/>
-        <SolidColorBrush x:Key="RegionBorder" Color="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Opacity="0.3"/>
-        <SolidColorBrush x:Key="RegionTint" Color="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"/>
+        <SolidColorBrush x:Key="RegionBorder" Color="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}" Opacity="0.23"/>
         <SolidColorBrush x:Key="RegionHover" Color="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
-        <SolidColorBrush x:Key="RegionAccent" Color="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"/>
-        <SolidColorBrush x:Key="RegionBadge" Color="{Binding sysInfo.SurfaceColor, Source={x:Static md:GlobalData.Instance}}"/>
+        <SolidColorBrush x:Key="RegionAccent" Color="{Binding sysInfo.FontColor, Source={x:Static md:GlobalData.Instance}}"/>
         <SolidColorBrush x:Key="RegionActionText" Color="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"/>
         <Style x:Key="RegionAction" TargetType="Button">
-            <Setter Property="Height" Value="30"/>
+            <Setter Property="Height" Value="32"/>
             <Setter Property="MinHeight" Value="0"/>
             <Setter Property="MinWidth" Value="0"/>
-            <Setter Property="Padding" Value="9,0"/>
+            <Setter Property="Padding" Value="10,0"/>
             <Setter Property="Margin" Value="3,0"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Normal"/>
             <Setter Property="Foreground" Value="{StaticResource RegionText}"/>
-            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Background" Value="{StaticResource RegionSurface}"/>
             <Setter Property="BorderBrush" Value="{StaticResource RegionBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonBorder" CornerRadius="0" Background="{TemplateBinding Background}"
+                        <Border x:Name="ButtonBorder" CornerRadius="4" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
@@ -49,9 +48,6 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.7"/>
                             </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{StaticResource RegionAccent}"/>
-                            </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.35"/>
                                 <Setter Property="Cursor" Value="Arrow"/>
@@ -63,22 +59,39 @@
         </Style>
         <Style x:Key="RegionPrimaryAction" TargetType="Button" BasedOn="{StaticResource RegionAction}">
             <Setter Property="Background" Value="{StaticResource RegionAccent}"/>
-            <Setter Property="Foreground" Value="{StaticResource RegionActionText}"/>
+            <Setter Property="Foreground" Value="{StaticResource RegionPage}"/>
             <Setter Property="BorderBrush" Value="{StaticResource RegionAccent}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding sysInfo.ThemeIndex, Source={x:Static md:GlobalData.Instance}}" Value="3">
+                    <Setter Property="Background" Value="#123F3D"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
-        <Style x:Key="RegionQuietAction" TargetType="Button" BasedOn="{StaticResource RegionAction}">
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{StaticResource RegionMuted}"/>
-        </Style>
-        <Style x:Key="RegionDeleteAction" TargetType="Button" BasedOn="{StaticResource RegionQuietAction}">
-            <Setter Property="Foreground" Value="#C25050"/>
-        </Style>
+        <ContextMenu x:Key="RegionActionsMenu" x:Shared="False" Closed="RegionActionsMenu_Closed"
+                     DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}"
+                     IsEnabled="{Binding PlacementTarget.IsEnabled, RelativeSource={RelativeSource Self}}">
+            <ContextMenu.Resources>
+                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                    <Setter Property="CommandParameter" Value="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                </Style>
+            </ContextMenu.Resources>
+            <MenuItem Header="修改范围" Command="{Binding DrawRegionCmd}"/>
+            <MenuItem Header="保存范围" Command="{Binding SaveRegionCmd}"/>
+            <Separator/>
+            <MenuItem Header="复制区域" Command="{Binding CopyRegionCmd}"/>
+            <MenuItem Header="复制参数" Command="{Binding CopyRegionParametersCmd}"/>
+            <MenuItem Header="粘贴参数" Command="{Binding PasteRegionParametersCmd}"/>
+            <MenuItem Header="清空复制" Command="{Binding ClearCopiedParametersCmd}"/>
+            <Separator/>
+            <MenuItem Header="删除区域" Command="{Binding DelateRegionCmd}"/>
+        </ContextMenu>
         <Style x:Key="RegionName" TargetType="TextBox">
             <Setter Property="Foreground" Value="{StaticResource RegionText}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="7,5"/>
+            <Setter Property="Padding" Value="3,2"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -108,13 +121,13 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <Border x:Name="CheckBorder" Width="17" Height="17" CornerRadius="0"
+                        <Border x:Name="CheckBorder" Width="17" Height="17" CornerRadius="3"
                                 BorderBrush="{StaticResource RegionBorder}" BorderThickness="1" Background="{StaticResource RegionSurface}">
                             <Path x:Name="CheckMark" Data="M 3,7 L 6,10 L 12,4" Stroke="{StaticResource RegionActionText}" StrokeThickness="1.7" Visibility="Collapsed"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="CheckBorder" Property="Background" Value="{StaticResource RegionAccent}"/>
+                                <Setter TargetName="CheckBorder" Property="Background" Value="{StaticResource RegionHover}"/>
                                 <Setter TargetName="CheckBorder" Property="BorderBrush" Value="{StaticResource RegionAccent}"/>
                                 <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
                             </Trigger>
@@ -127,23 +140,24 @@
             </Setter>
         </Style>
         <Style x:Key="RegionRow" TargetType="ListBoxItem">
+            <Setter Property="ContextMenu" Value="{DynamicResource RegionActionsMenu}"/>
+            <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Padding" Value="0"/>
-            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="Margin" Value="0,0,0,3"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="RowBorder" CornerRadius="0" Background="{StaticResource RegionSurface}"
-                                BorderBrush="{StaticResource RegionBorder}" BorderThickness="1" Padding="5,9">
+                        <Border x:Name="RowBorder" CornerRadius="5" Background="{StaticResource RegionSurface}"
+                                BorderBrush="{StaticResource RegionBorder}" BorderThickness="2,1,1,1" Padding="4,3">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="RowBorder" Property="Background" Value="{StaticResource RegionHover}"/>
+                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="{StaticResource RegionText}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="RowBorder" Property="Background" Value="{StaticResource RegionTint}"/>
                                 <Setter TargetName="RowBorder" Property="BorderBrush" Value="{StaticResource RegionAccent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -151,19 +165,27 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="GeneratorField" TargetType="hc:TextBox" BasedOn="{StaticResource {x:Type hc:TextBox}}">
+            <Setter Property="hc:TitleElement.TitlePlacement" Value="Left"/>
+            <Setter Property="hc:TitleElement.TitleWidth" Value="72"/>
+            <Setter Property="Margin" Value="2,3"/>
+            <Setter Property="Foreground" Value="{StaticResource RegionText}"/>
+            <Setter Property="Background" Value="{StaticResource RegionSurface}"/>
+        </Style>
         <Style x:Key="RegionGenerator" TargetType="Expander">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Expander">
                         <StackPanel>
-                            <ToggleButton Style="{x:Null}" HorizontalAlignment="Stretch"
+                            <ToggleButton Style="{x:Null}" HorizontalAlignment="Stretch" Content="{TemplateBinding Header}"
                                           IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Border Background="{StaticResource RegionSurface}" BorderBrush="{StaticResource RegionBorder}" BorderThickness="1" CornerRadius="0" Padding="12,9">
+                                        <Border Background="{StaticResource RegionSurface}" BorderBrush="{StaticResource RegionBorder}" BorderThickness="1" CornerRadius="5" Padding="12,10">
                                             <DockPanel>
                                                 <Path x:Name="Arrow" DockPanel.Dock="Right" Data="M 0,0 L 4,4 L 8,0" Stroke="{StaticResource RegionMuted}" StrokeThickness="1.3" Width="8" Height="5" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
-                                                <TextBlock Text="自动生成工作区域" Foreground="{StaticResource RegionText}" FontWeight="Medium"/>
+                                                <mat:PackIcon Kind="ViewGridOutline" Width="18" Height="18" Margin="0,0,8,0" Foreground="{StaticResource RegionAccent}"/>
+                                                <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{StaticResource RegionText}" TextElement.FontWeight="SemiBold"/>
                                             </DockPanel>
                                         </Border>
                                         <ControlTemplate.Triggers>
@@ -185,164 +207,141 @@
             </Setter>
         </Style>
     </UserControl.Resources>
-    <Grid Margin="16,12">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-        <DockPanel Margin="0,0,0,12">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="工作区域" FontSize="18" FontWeight="SemiBold"/>
-                <Border Background="{StaticResource RegionBadge}" CornerRadius="0" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding LocalizationCellInfo.HalconWindowInfo.Regions.Count, StringFormat={}{0} 个}" Foreground="{StaticResource RegionMuted}" FontSize="11"/>
-                </Border>
-            </StackPanel>
-        </DockPanel>
-        <Border Grid.Row="1" Background="{StaticResource RegionSurface}" BorderBrush="{StaticResource RegionBorder}"
-                BorderThickness="1" CornerRadius="0" MinHeight="260">
-            <Grid>
-                <Grid.RowDefinitions><RowDefinition Height="38"/><RowDefinition/></Grid.RowDefinitions>
-                <Border BorderBrush="{StaticResource RegionBorder}" BorderThickness="0,0,0,1" Margin="12,0">
-                    <Grid Margin="6,0,18,0" TextBlock.Foreground="{StaticResource RegionMuted}" TextBlock.FontSize="11">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="32"/><ColumnDefinition Width="120"/><ColumnDefinition Width="64"/>
-                            <ColumnDefinition Width="86"/><ColumnDefinition Width="48"/><ColumnDefinition/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="#" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="区域名称" Margin="7,0" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="2" Text="作用图片" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                        <TextBlock Grid.Column="3" Text="检测逻辑" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                        <TextBlock Grid.Column="4" Text="启用" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                        <TextBlock Grid.Column="5" Text="区域操作" Margin="10,0" VerticalAlignment="Center"/>
-                    </Grid>
-                </Border>
-                <ListBox x:Name="RegionList" Grid.Row="1" ItemsSource="{Binding LocalizationCellInfo.HalconWindowInfo.Regions}"
-                         SelectedItem="{Binding SelectedRegion}" SelectionChanged="RegionList_SelectionChanged"
-                         ItemContainerStyle="{StaticResource RegionRow}" BorderThickness="0" Background="Transparent" Margin="12,8,12,10">
-                    <ListBox.Template>
-                        <ControlTemplate TargetType="ListBox">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" CanContentScroll="True"
-                                          Focusable="False" Padding="0"><ItemsPresenter/></ScrollViewer>
-                        </ControlTemplate>
-                    </ListBox.Template>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid MinWidth="780">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="32"/><ColumnDefinition Width="120"/><ColumnDefinition Width="64"/>
-                                    <ColumnDefinition Width="86"/><ColumnDefinition Width="48"/><ColumnDefinition/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding Index, StringFormat={}{0:00}}" Foreground="{StaticResource RegionMuted}" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="11"/>
-                                <TextBox Grid.Column="1" Text="{Binding Name}" Style="{StaticResource RegionName}" ToolTip="点击修改区域名称" Margin="0,0,5,0"/>
-                                <TextBlock Grid.Column="2" Text="{Binding ImageId, Converter={StaticResource ListConverter}}" TextTrimming="CharacterEllipsis"
-                                           ToolTip="{Binding ImageId, Converter={StaticResource ListConverter}}" Foreground="{StaticResource RegionMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                <Border Grid.Column="3" Background="{StaticResource RegionBadge}" CornerRadius="0" Margin="5,3" Padding="5,3">
-                                    <TextBlock Text="{Binding ModeIndex, Converter={StaticResource ModeName}}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource RegionMuted}"/>
-                                </Border>
-                                <CheckBox Grid.Column="4" IsChecked="{Binding IsRun}" Style="{StaticResource RegionEnabled}" ToolTip="启用此工作区域"/>
-                                <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
-                                    <Button Content="配置" Style="{StaticResource RegionPrimaryAction}" Command="{Binding DataContext.OpenRegionConfigCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" ToolTip="打开区域参数配置"/>
-                                    <Button Content="修改" Style="{StaticResource RegionAction}" Command="{Binding DataContext.DrawRegionCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" ToolTip="修改工作区域范围"/>
-                                    <Button Content="保存" Style="{StaticResource RegionAction}" Command="{Binding DataContext.SaveRegionCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" ToolTip="保存修改后的范围并初始化"/>
-                                    <Border Width="1" Background="{StaticResource RegionBorder}" Margin="6,4"/>
-                                    <Button Content="复制新增" Style="{StaticResource RegionAction}" Command="{Binding DataContext.CopyRegionCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" ToolTip="在列表末尾创建独立副本，并重新初始化"/>
-                                    <Button Content="复制参数" Style="{StaticResource RegionQuietAction}" Command="{Binding DataContext.CopyRegionParametersCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" ToolTip="复制此行检测参数、作用图片、运行开关及相对屏蔽区"/>
-                                    <Button Content="粘贴参数" Style="{StaticResource RegionQuietAction}" Command="{Binding DataContext.PasteRegionParametersCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" ToolTip="应用已复制参数，保留目标名称和工作范围，并重新初始化"/>
-                                    <Border Width="1" Background="{StaticResource RegionBorder}" Margin="6,4"/>
-                                    <Button Content="删除" Style="{StaticResource RegionDeleteAction}" Command="{Binding DataContext.DelateRegionCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" ToolTip="删除此工作区域"/>
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-                <TextBlock Grid.Row="1" Text="暂无工作区域，可在下方添加或自动生成" Foreground="{StaticResource RegionMuted}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding LocalizationCellInfo.HalconWindowInfo.Regions.Count}" Value="0">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-            </Grid>
-        </Border>
-        <Expander x:Name="GeneratorExpander" Grid.Row="2" IsExpanded="False" Style="{StaticResource RegionGenerator}" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{StaticResource RegionBorder}"
-                  Background="{StaticResource RegionSurface}">
-            <Expander.Header>
-                <TextBlock Text="自动生成工作区域"
-                           HorizontalAlignment="Center"
-                           Foreground="{StaticResource RegionText}"
-                           Margin="2"/>
-            </Expander.Header>
-            <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource RegionAction}" Content="添加全图区域" Margin="5" Command="{Binding AddFullImageRegionCmd}"
-                            Foreground="{StaticResource RegionText}"
-                            Background="{StaticResource RegionSurface}"></Button>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="12,14,12,12" IsEnabled="{Binding HasCell}">
+            <DockPanel Margin="0,0,0,10">
+                <Button DockPanel.Dock="Right" Style="{StaticResource RegionPrimaryAction}" Margin="6,0,0,0"
+                        Command="{Binding AddFullImageRegionCmd}" AutomationProperties.Name="添加全图区域">
+                    <StackPanel Orientation="Horizontal">
+                        <mat:PackIcon Kind="Plus" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <TextBlock Text="添加全图区域" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="工作区域" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource RegionMuted}"
+                               Text="{Binding LocalizationCellInfo.HalconWindowInfo.Regions.Count, StringFormat=（{0}）}"/>
                 </StackPanel>
-                <Border CornerRadius="0" BorderBrush="{StaticResource RegionBorder}" BorderThickness="1"
-                        Background="{StaticResource RegionSurface}"
-                        Margin="5">
-                    <UniformGrid Columns="2" Rows="6">
-                        <hc:TextBox hc:TitleElement.Title="起点x:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
-                                    Background="{StaticResource RegionSurface}"
-                                    Foreground="{StaticResource RegionText}"
-                                    Text="{Binding LocalizationCellInfo.StartX}" Width="200" Margin="5"></hc:TextBox>
-                        <hc:TextBox hc:TitleElement.Title="起点y:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
-                                    Background="{StaticResource RegionSurface}"
-                                    Foreground="{StaticResource RegionText}"
-                                    Text="{Binding LocalizationCellInfo.StartY}" Width="200" Margin="5"></hc:TextBox>
-                        <hc:TextBox hc:TitleElement.Title="ROI宽度:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
-                                    Background="{StaticResource RegionSurface}"
-                                    Foreground="{StaticResource RegionText}"
-                                    Text="{Binding LocalizationCellInfo.RegionWidth}" Width="200" Margin="5"></hc:TextBox>
-                        <hc:TextBox hc:TitleElement.Title="ROI高度:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
-                                    Background="{StaticResource RegionSurface}"
-                                    Foreground="{StaticResource RegionText}"
-                                    Text="{Binding LocalizationCellInfo.RegionHeight}" Width="200" Margin="5"></hc:TextBox>
-                        <hc:TextBox hc:TitleElement.Title="重叠宽度:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
-                                    Background="{StaticResource RegionSurface}"
-                                    Foreground="{StaticResource RegionText}"
-                                    Text="{Binding LocalizationCellInfo.OverLapWidth}" Width="200" Margin="5"></hc:TextBox>
-                        <hc:TextBox hc:TitleElement.Title="重叠高度" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
-                                    Background="{StaticResource RegionSurface}"
-                                    Foreground="{StaticResource RegionText}"
-                                    Text="{Binding LocalizationCellInfo.OverLapHeight}" Width="200" Margin="5"></hc:TextBox>
-                        <hc:TextBox hc:TitleElement.Title="行数:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
-                                    Background="{StaticResource RegionSurface}"
-                                    Foreground="{StaticResource RegionText}"
-                                    Text="{Binding LocalizationCellInfo.RowNum}" Width="200" Margin="5"></hc:TextBox>
-                        <hc:TextBox hc:TitleElement.Title="列数:" hc:TitleElement.TitlePlacement="Left" hc:TitleElement.TitleWidth="60"
-                                    Background="{StaticResource RegionSurface}"
-                                    Foreground="{StaticResource RegionText}"
-                                    Text="{Binding LocalizationCellInfo.ColNum}" Width="200" Margin="5"></hc:TextBox>
-                        <CheckBox Content="最后一行/列平移回图像范围（保持大小）" IsChecked="{Binding LocalizationCellInfo.IsShrink}" HorizontalAlignment="Center"
-                                  Background="{StaticResource RegionSurface}"
-                                  Foreground="{StaticResource RegionText}"></CheckBox>
-                        <CheckBox Content="删除超过图像范围的行列" IsChecked="{Binding LocalizationCellInfo.IsDelate}" HorizontalAlignment="Center"
-                                  Background="{StaticResource RegionSurface}"
-                                  Foreground="{StaticResource RegionText}"></CheckBox>
-                        <Button Style="{StaticResource RegionAction}" Content="生成" Width="100" Margin="5" Command="{Binding GenerateRoisCmd}"
-                                Foreground="{StaticResource RegionText}"
-                                Background="{StaticResource RegionSurface}"></Button>
-                        <Button Style="{StaticResource RegionAction}" Content="保存" Width="100" Margin="5" Command="{Binding SaveRegionsCmd}"
-                                Foreground="{StaticResource RegionText}"
-                                Background="{StaticResource RegionSurface}"></Button>
+            </DockPanel>
+            <Border x:Name="EmptyRegionState" CornerRadius="5" Padding="14"
+                    Background="{StaticResource RegionSurface}" BorderBrush="{StaticResource RegionBorder}" BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasItems, ElementName=RegionList}" Value="False">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <TextBlock Text="暂无工作区域" FontSize="14" FontWeight="SemiBold"/>
+                    <TextBlock Text="加载检测图片后，可添加全图区域，也可按行列生成多个区域。"
+                               TextWrapping="Wrap" LineHeight="20" Margin="0,4,0,10" Foreground="{StaticResource RegionMuted}"/>
+                    <Button Content="加载图片" HorizontalAlignment="Left" Style="{StaticResource RegionAction}" Margin="0"
+                            Command="{Binding LocalizationCellInfo.HalconWindowInfo.LoadImageCmd}"/>
+                </StackPanel>
+            </Border>
+            <ListBox x:Name="RegionList" ItemsSource="{Binding LocalizationCellInfo.HalconWindowInfo.Regions}"
+                     SelectedItem="{Binding SelectedRegion, Mode=TwoWay}" SelectionChanged="RegionList_SelectionChanged"
+                     PreviewMouseDown="RegionList_PreviewMouseDown" GotKeyboardFocus="RegionList_GotKeyboardFocus"
+                     ItemContainerStyle="{StaticResource RegionRow}" MaxHeight="340"
+                     BorderThickness="0" Background="Transparent">
+                <ListBox.Style>
+                    <Style TargetType="ListBox">
+                        <Style.Triggers>
+                            <Trigger Property="HasItems" Value="False"><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </ListBox.Style>
+                <ListBox.Template>
+                    <ControlTemplate TargetType="ListBox">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      CanContentScroll="True" Focusable="False" Padding="0">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ListBox.Template>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="2*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*" MaxWidth="84"/>
+                                <ColumnDefinition Width="26"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="28"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Index, StringFormat={}{0:00}}" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource RegionMuted}"/>
+                            <TextBox Grid.Column="1" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource RegionName}" AutomationProperties.Name="区域名称" ToolTip="{Binding Name}"
+                                     ContextMenu="{Binding ContextMenu, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                     ContextMenuService.PlacementTarget="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                            <TextBlock Grid.Column="2" Margin="4,0" VerticalAlignment="Center" FontSize="11"
+                                       Text="{Binding ModeIndex, Converter={StaticResource ModeName}}" Foreground="{StaticResource RegionMuted}"/>
+                            <TextBlock Grid.Column="3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="11"
+                                       Text="{Binding ImageId, Converter={StaticResource ListConverter}, StringFormat=ID {0}}"
+                                       ToolTip="{Binding ImageId, Converter={StaticResource ListConverter}, StringFormat=图片 ID：{0}}"
+                                       Foreground="{StaticResource RegionMuted}"/>
+                            <CheckBox Grid.Column="4" IsChecked="{Binding IsRun}" Style="{StaticResource RegionEnabled}"
+                                      AutomationProperties.Name="启用区域" ToolTip="启用区域"/>
+                            <Button Grid.Column="5" Content="配置参数" Height="27" Margin="2,0" Padding="6,0"
+                                    Style="{StaticResource RegionPrimaryAction}"
+                                    Command="{Binding DataContext.OpenRegionConfigCmd, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                    CommandParameter="{Binding}"/>
+                            <Button Grid.Column="6" Click="OpenRegionMenu" Style="{StaticResource RegionAction}" Height="27"
+                                    Padding="0" Margin="1,0,0,0" Background="Transparent" BorderBrush="Transparent"
+                                    AutomationProperties.Name="更多操作" ToolTip="更多操作（也可右键区域）">
+                                <mat:PackIcon Kind="DotsHorizontal" Width="19" Height="19"/>
+                            </Button>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="{Binding CopyStatus}" TextWrapping="Wrap" Foreground="{StaticResource RegionText}" Margin="2,8,2,0">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <Expander x:Name="GeneratorExpander" IsExpanded="False" Style="{StaticResource RegionGenerator}" Margin="0,12,0,0"
+                      Header="阵列生成">
+                <StackPanel>
+                    <UniformGrid Columns="2">
+                        <hc:TextBox hc:TitleElement.Title="起点 X" Style="{StaticResource GeneratorField}"
+                                    Text="{Binding LocalizationCellInfo.StartX, UpdateSourceTrigger=PropertyChanged}"/>
+                        <hc:TextBox hc:TitleElement.Title="起点 Y" Style="{StaticResource GeneratorField}"
+                                    Text="{Binding LocalizationCellInfo.StartY, UpdateSourceTrigger=PropertyChanged}"/>
+                        <hc:TextBox hc:TitleElement.Title="宽度" Style="{StaticResource GeneratorField}"
+                                    Text="{Binding LocalizationCellInfo.RegionWidth, UpdateSourceTrigger=PropertyChanged}"/>
+                        <hc:TextBox hc:TitleElement.Title="高度" Style="{StaticResource GeneratorField}"
+                                    Text="{Binding LocalizationCellInfo.RegionHeight, UpdateSourceTrigger=PropertyChanged}"/>
+                        <hc:TextBox hc:TitleElement.Title="重叠宽度" Style="{StaticResource GeneratorField}"
+                                    Text="{Binding LocalizationCellInfo.OverLapWidth, UpdateSourceTrigger=PropertyChanged}"/>
+                        <hc:TextBox hc:TitleElement.Title="重叠高度" Style="{StaticResource GeneratorField}"
+                                    Text="{Binding LocalizationCellInfo.OverLapHeight, UpdateSourceTrigger=PropertyChanged}"/>
+                        <hc:TextBox hc:TitleElement.Title="行数" Style="{StaticResource GeneratorField}"
+                                    Text="{Binding LocalizationCellInfo.RowNum, UpdateSourceTrigger=PropertyChanged}"/>
+                        <hc:TextBox hc:TitleElement.Title="列数" Style="{StaticResource GeneratorField}"
+                                    Text="{Binding LocalizationCellInfo.ColNum, UpdateSourceTrigger=PropertyChanged}"/>
                     </UniformGrid>
-                </Border>
-            </StackPanel>
-        </Expander>
-    </Grid>
+                    <CheckBox Content="越界区域移回图内，保持尺寸" IsChecked="{Binding LocalizationCellInfo.IsShrink}"
+                              Foreground="{StaticResource RegionText}" Margin="2,5"/>
+                    <CheckBox Content="跳过越界区域" IsChecked="{Binding LocalizationCellInfo.IsDelate}"
+                              Foreground="{StaticResource RegionText}" Margin="2,0,2,5"/>
+                    <WrapPanel Margin="-1,2,0,4">
+                        <Button Content="预览阵列" Style="{StaticResource RegionAction}" Command="{Binding GenerateRoisCmd}"/>
+                        <Button Content="保存为工作区域" Style="{StaticResource RegionPrimaryAction}" Command="{Binding SaveRegionsCmd}"/>
+                    </WrapPanel>
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

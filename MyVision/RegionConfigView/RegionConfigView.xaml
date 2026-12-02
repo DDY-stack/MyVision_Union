@@ -9,11 +9,9 @@
              xmlns:prism="http://prismlibrary.com/"
              xmlns:hc="https://handyorg.github.io/handycontrol"
              xmlns:md="clr-namespace:MyVision.Models"
+             xmlns:structures="clr-namespace:MyVision.Models.Structures"
              mc:Ignorable="d" Width="800" Height="800"
              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
-    <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
-    </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="500"/>
@@ -30,7 +28,7 @@
                            Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"></TextBlock>
             </Border>
             <mywindow:MyHSmartWindowControlWPF HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                             Grid.Row="1" Margin="10" HMouseMove="OnHalconMouseMove">
+                                             Grid.Row="1" Margin="10">
                 <i:Interaction.Triggers>
                     <i:EventTrigger EventName="PreviewMouseRightButtonDown">
                         <prism:InvokeCommandAction Command="{Binding HalconWindowInfo.PreviewMouseRightButtonDownCmd}" CommandParameter="{Binding}"/>
@@ -75,22 +73,11 @@
                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom" Orientation="Horizontal" Margin="5" Grid.Row="1">
                 <StackPanel Orientation="Horizontal">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ShowMachineCoordinates}" Value="True">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
                     <Label Content="行:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"/>
                     <TextBlock Text="{Binding HalconWindowInfo.ShowRow}" Foreground="LawnGreen" VerticalAlignment="Center"/>
                     <Label Content="列:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"/>
                     <TextBlock Text="{Binding HalconWindowInfo.ShowCol}" Foreground="LawnGreen" VerticalAlignment="Center"/>
                 </StackPanel>
-                <TextBlock Text="{Binding MachineCoordinateText}" Foreground="LawnGreen" VerticalAlignment="Center"
-                           Visibility="{Binding ShowMachineCoordinates, Converter={StaticResource BoolToVis}}"/>
                 <Label Content="|R:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>
                 <TextBlock Text="{Binding HalconWindowInfo.ShowR}" Foreground="LawnGreen" VerticalAlignment="Center"></TextBlock>
                 <Label Content="G:" Foreground="LawnGreen" Background="Transparent" BorderThickness="0"></Label>
@@ -105,18 +92,14 @@
                 <RowDefinition Height="auto"/>
                 <RowDefinition/>
             </Grid.RowDefinitions>
-            <StackPanel Orientation="Horizontal">
-                <hc:TextBox hc:TitleElement.TitleWidth="70" hc:TitleElement.Title="图片id：" hc:TitleElement.TitlePlacement="Left" 
-                            Margin="10" Width="200" HorizontalAlignment="Left" Text="{Binding IndexStr}"
-                            Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
-                            Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"></hc:TextBox>
-                <Button Content="个性化" Command="{Binding PersonalizationCmd}"
-                        Foreground="{Binding sysInfo.ControlForeground, Source={x:Static md:GlobalData.Instance}}"
-                        Background="{Binding sysInfo.ControlColor, Source={x:Static md:GlobalData.Instance}}"></Button>
-            </StackPanel>
+            <hc:TextBox hc:TitleElement.TitleWidth="70" hc:TitleElement.Title="图片id：" hc:TitleElement.TitlePlacement="Left"
+                        Margin="10" Width="200" HorizontalAlignment="Left" Text="{Binding IndexStr}"
+                        Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
+                        Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"/>
             <StackPanel Orientation="Horizontal" Grid.Row="1">
                 <hc:ComboBox hc:TitleElement.TitleWidth="70" hc:TitleElement.Title="视觉工具：" hc:TitleElement.TitlePlacement="Left" 
-                             Width="200" Margin="10" SelectedIndex="{Binding RegionInfo.ModeIndex}" 
+                             Width="200" Margin="10" ItemsSource="{x:Static structures:RegionInfo.ToolNames}"
+                             DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding RegionInfo.ModeIndex}"
                              Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"
                              Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}">
                     <ComboBox.ItemContainerStyle>
@@ -126,18 +109,26 @@
                             <Setter Property="Foreground" Value="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"/>
                         </Style>
                     </ComboBox.ItemContainerStyle>
-                    <ComboBoxItem Content="图片采集"></ComboBoxItem>
-                    <ComboBoxItem Content="模型推理"></ComboBoxItem>
-                    <ComboBoxItem Content="模板匹配"></ComboBoxItem>
-                    <ComboBoxItem Content="脚本函数"></ComboBoxItem>
-                    <ComboBoxItem Content="图像差分"></ComboBoxItem>
-                    <ComboBoxItem Content="AI抓边"></ComboBoxItem>
                 </hc:ComboBox>
                 <CheckBox Content="运行" IsChecked="{Binding RegionInfo.IsRun}"
                           Background="{Binding sysInfo.BackgroundColor, Source={x:Static md:GlobalData.Instance}}"
                           Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}"></CheckBox>
             </StackPanel>
             <ContentControl Grid.Row="2" prism:RegionManager.RegionName="ModeRegion"/>
+            <TextBlock Grid.Row="2" Margin="10" Text="此区域的工具已移除，请重新选择视觉工具。"
+                       TextWrapping="Wrap" VerticalAlignment="Top"
+                       Foreground="{Binding sysInfo.ForegroundColor, Source={x:Static md:GlobalData.Instance}}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding RegionInfo.ModeIndex}" Value="-1">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </Grid>
     </Grid>
 </UserControl>

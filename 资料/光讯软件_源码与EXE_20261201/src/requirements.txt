@@ -1,0 +1,10 @@
+# 依赖清单（对应 anomalib 环境）
+# 用 conda 环境安装，或参考本清单对齐版本
+numpy
+opencv-python
+torch>=2.0
+torchvision
+anomalib>=2.4
+scikit-learn
+matplotlib
+Pillow

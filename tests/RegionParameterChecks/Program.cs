@@ -205,6 +205,9 @@ internal static class Program
     {
         var dialog = new RecordingDialogService();
         var manager = new RegionManagerViewModel(dialog);
+        var cell = new LocalizationCellInfo();
+        cell.HalconWindowInfo.Regions.Add(region);
+        manager.SetCell(cell);
         HObject previous = manager.LocalizationCellInfo.HalconWindowInfo.MyImage;
         try
         {

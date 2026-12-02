@@ -1,6 +1,5 @@
 using System;
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 
@@ -25,7 +24,7 @@ namespace MyVision.Models.Structures
             copy.Name = baseName;
             for (int suffix = 2; regions.Any(r => r.Name == copy.Name); suffix++)
                 copy.Name = baseName + suffix;
-            Initialize(copy, processInfo);
+            Initialize(copy);
             regions.Add(copy);
             Renumber(regions);
             return copy;
@@ -42,7 +41,7 @@ namespace MyVision.Models.Structures
             copy.Name = target.Name;
             // 仅保留目标的整图工作范围；屏蔽区和推理小区域使用源参数中的区域内坐标。
             copy.RegionRois = JsonSerializer.Deserialize<ObservableCollection<RoiInfo>>(JsonSerializer.Serialize(target.RegionRois));
-            Initialize(copy, processInfo); // 成功后才替换，加载失败不影响目标。
+            Initialize(copy); // 成功后才替换，加载失败不影响目标。
             regions[position] = copy;
             ReleaseRuntime(target);
             Renumber(regions);
@@ -52,17 +51,14 @@ namespace MyVision.Models.Structures
         static RegionInfo Restore(string snapshot) => JsonSerializer.Deserialize<RegionInfo>(snapshot)
             ?? throw new InvalidOperationException("工作区域参数为空。");
 
-        static void Initialize(RegionInfo copy, ProcessInfo processInfo)
+        static void Initialize(RegionInfo copy)
         {
             try
             {
-                copy.Init(processInfo, throwOnError: true);
+                copy.Init(throwOnError: true);
                 if (copy.ModeIndex == 2 && !string.IsNullOrWhiteSpace(copy.TemplateMatchingInfo.ModelPath)
                     && (copy.TemplateMatchingInfo.ModelID == null || copy.TemplateMatchingInfo.ModelID.Length == 0))
                     throw new InvalidOperationException("复制区域的模板模型未能加载，请检查模板文件。");
-                if (copy.ModeIndex == 4 && !string.IsNullOrWhiteSpace(copy.ImageDiffInfo.TemplateRelPath)
-                    && (copy.ImageDiffInfo.TemplateImage == null || !copy.ImageDiffInfo.TemplateImage.IsInitialized()))
-                    throw new FileNotFoundException("复制区域的差分模板未能加载，请检查模板文件。");
             }
             catch
             {
@@ -82,12 +78,10 @@ namespace MyVision.Models.Structures
             // 清理旧对象不能把已经提交成功的复制误报为失败，且一个资源异常不妨碍其余清理。
             foreach (Action release in new Action[]
             {
-                () => region.ImageDiffInfo?.ClearCache(),
-                () => region.ImageDiffInfo?.TemplateImage?.Dispose(),
+                region.DisposeInspectionModels,
                 () => region.TemplateMatchingInfo?.ClearModel(),
                 () => region.TemplateMatchingInfo?.TemplateRegion?.Dispose(),
                 () => region.TemplateMatchingInfo?.TemplateContours?.Dispose(),
-                () => region.HdevProcedureInfo?.procedure?.Dispose(),
                 () => region.Region?.Dispose(),
                 () => region.ReduceRegion?.Dispose(),
                 () => region.FinalRegion?.Dispose(),

@@ -1,184 +1,19 @@
 ﻿using HalconDotNet;
-using MyVision.Models.Tools;
 using Prism.Mvvm;
 using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Linq;
-using System.Text;
-using System.Text.Json.Serialization;
-using System.Threading.Tasks;
 
 namespace MyVision.Models.Structures
 {
     public class ProcessInfo: BindableBase
     {
 
-        #region 触发方式
-        private bool isFreeTcpTrigger;
-        /// <summary>独立的 CRLF 纯文本相机定位协议，与原 TCP 本地图触发分开。</summary>
-        public bool IsFreeTcpTrigger
-        {
-            get => isFreeTcpTrigger;
-            set
-            {
-                if (!SetProperty(ref isFreeTcpTrigger, value) || !value) return;
-                IsTcpTrigger = false;
-                IsModbusTrigger = false;
-            }
-        }
-        private string freeTcpRegionKey = "";
-        public string FreeTcpRegionKey
-        {
-            get => freeTcpRegionKey;
-            set => SetProperty(ref freeTcpRegionKey, value ?? "");
-        }
-        private bool? isTcpTrigger;
-        /// <summary>
-        /// 启用 TCP 触发，未配置时默认开启
-        /// </summary>
+        private bool isTcpTrigger = true;
+        /// <summary>旧配方未指定时启用 TCP 图片触发。</summary>
         public bool IsTcpTrigger
         {
-            get { return isTcpTrigger ?? true; }
-            set { SetProperty(ref isTcpTrigger, value); if (value) IsFreeTcpTrigger = false; }
+            get => isTcpTrigger;
+            set => SetProperty(ref isTcpTrigger, value);
         }
-
-        private bool isModbusTrigger = false;
-        /// <summary>
-        /// 启用 Modbus 触发
-        /// </summary>
-        public bool IsModbusTrigger
-        {
-            get { return isModbusTrigger; }
-            set { SetProperty(ref isModbusTrigger, value); if (value) IsFreeTcpTrigger = false; }
-        }
-
-        private bool isColorMachineLocateMode = false;
-        /// <summary>
-        /// 颜色机定位模式：谁改谁清。PC 读到触发后不清除；运行完写完成信号；等 PLC 把触发归零后，再由 PC 把完成信号清零。
-        /// </summary>
-        public bool IsColorMachineLocateMode
-        {
-            get { return isColorMachineLocateMode; }
-            set
-            {
-                if (SetProperty(ref isColorMachineLocateMode, value) && value)
-                    IsBnLocateMode = false;
-            }
-        }
-
-        private bool isBnLocateMode;
-        /// <summary>BN 定位：单次采图运行全部启用模板区域，分别输出结果后写总完成信号。</summary>
-        public bool IsBnLocateMode
-        {
-            get => isBnLocateMode;
-            set
-            {
-                if (!SetProperty(ref isBnLocateMode, value) || !value) return;
-                IsColorMachineLocateMode = false;
-            }
-        }
-
-        private string bnTriggerAddress = "500";
-        public string BnTriggerAddress
-        {
-            get => bnTriggerAddress;
-            set => SetProperty(ref bnTriggerAddress, value?.Trim() ?? "");
-        }
-
-        private int bnTriggerValue = 1;
-        public int BnTriggerValue
-        {
-            get => bnTriggerValue;
-            set => SetProperty(ref bnTriggerValue, value);
-        }
-
-        private string bnDoneAddress = "501";
-        public string BnDoneAddress
-        {
-            get => bnDoneAddress;
-            set => SetProperty(ref bnDoneAddress, value?.Trim() ?? "");
-        }
-
-        private int bnDoneValue = 1;
-        public int BnDoneValue
-        {
-            get => bnDoneValue;
-            set => SetProperty(ref bnDoneValue, value);
-        }
-
-        private string modbusIp = "127.0.0.1";
-        /// <summary>
-        /// Modbus PLC IP
-        /// </summary>
-        public string ModbusIp
-        {
-            get { return modbusIp; }
-            set { SetProperty(ref modbusIp, value ?? ""); }
-        }
-
-        private int modbusPort = 502;
-        /// <summary>
-        /// Modbus 端口
-        /// </summary>
-        public int ModbusPort
-        {
-            get { return modbusPort; }
-            set { SetProperty(ref modbusPort, value <= 0 ? 502 : value); }
-        }
-
-        private string modbusAddress = "0";
-        /// <summary>
-        /// Modbus 存储地址
-        /// </summary>
-        public string ModbusAddress
-        {
-            get { return modbusAddress; }
-            set { SetProperty(ref modbusAddress, string.IsNullOrWhiteSpace(value) ? "0" : value.Trim()); }
-        }
-
-        private int modbusTriggerValue = 1;
-        /// <summary>
-        /// 触发数字，读到该值后触发并把地址归零（旧字段，新配置用 ModbusTriggers）
-        /// </summary>
-        public int ModbusTriggerValue
-        {
-            get { return modbusTriggerValue; }
-            set { SetProperty(ref modbusTriggerValue, value); }
-        }
-
-        private ObservableCollection<ModbusTriggerItem> modbusTriggers = new();
-        /// <summary>
-        /// Modbus 触发列表：地址、信号、图片 ID
-        /// </summary>
-        public ObservableCollection<ModbusTriggerItem> ModbusTriggers
-        {
-            get { return modbusTriggers ??= new ObservableCollection<ModbusTriggerItem>(); }
-            set { SetProperty(ref modbusTriggers, value ?? new ObservableCollection<ModbusTriggerItem>()); }
-        }
-
-        public void EnsureModbusTriggers(string fallbackId = "")
-        {
-            if (ModbusTriggers.Count > 0)
-                return;
-            ModbusTriggers.Add(new ModbusTriggerItem
-            {
-                Address = string.IsNullOrWhiteSpace(ModbusAddress) ? "0" : ModbusAddress,
-                Signal = ModbusTriggerValue,
-                Id = fallbackId ?? ""
-            });
-        }
-
-        private bool isIoTrigger = false;
-        /// <summary>
-        /// 启用 IO 触发
-        /// </summary>
-        public bool IsIoTrigger
-        {
-            get { return isIoTrigger; }
-            set { SetProperty(ref isIoTrigger, value); }
-        }
-        #endregion
 
         #region 图像定位裁剪参数
         private bool isPosition = false;
@@ -384,32 +219,40 @@ namespace MyVision.Models.Structures
             set { SetProperty(ref pixelResolution, value <= 0 ? 1 : value); }
         }
 
-        [JsonIgnore]
-        public HDevProcedure procedure;
+        private readonly object positionLock = new();
+        private HDevProgram cachedProgram;
+        private string cachedProcedureName;
+        private HDevProcedure procedure;
 
         public void Position(ref HObject Image)
         {
-            if (procedure == null)
+            lock (positionLock)
             {
-                procedure=new HDevProcedure();
+                var script = GlobalData.Instance.proInfo.HDevProgramInfo;
+                var program = script.Program;
+                int index = PositionFunction;
+                if (program == null || index < 0 || index >= script.ProcedureNames.Count)
+                    throw new InvalidOperationException("请先加载项目脚本并选择定位函数。");
+                string name = script.ProcedureNames[index];
+                if (!ReferenceEquals(program, cachedProgram) || name != cachedProcedureName)
+                {
+                    var selectedProcedure = new HDevProcedure(program, name);
+                    procedure?.Dispose();
+                    procedure = selectedProcedure;
+                    cachedProgram = program;
+                    cachedProcedureName = name;
+                }
+                using var call = new HDevProcedureCall(procedure);
+                call.SetInputIconicParamObject("Image", Image);
+                call.SetInputCtrlParamTuple("RowOffset", RowOffset);
+                call.SetInputCtrlParamTuple("ColOffset", ColOffset);
+                call.SetInputCtrlParamTuple("Height", ImageHeight);
+                call.SetInputCtrlParamTuple("Width", ImageWidth);
+                call.Execute();
+                var result = call.GetOutputIconicParamObject("ImageBack");
+                Image.Dispose();
+                Image = result;
             }
-            if (!procedure.IsLoaded())
-            {
-                procedure.Dispose();
-                procedure = new(GlobalData.Instance.proInfo.HDevProgramInfo.Program, GlobalData.Instance.proInfo.HDevProgramInfo.ProcedureNames[PositionFunction]);
-            }
-            HDevProcedureCall _call = new(procedure);
-            _call.SetInputIconicParamObject("Image", Image);
-            _call.SetInputCtrlParamTuple("RowOffset", RowOffset);
-            _call.SetInputCtrlParamTuple("ColOffset", ColOffset);
-            _call.SetInputCtrlParamTuple("Height", ImageHeight);
-            _call.SetInputCtrlParamTuple("Width", ImageWidth);
-
-            _call.Execute();
-
-            Image.Dispose();
-            Image = _call.GetOutputIconicParamObject("ImageBack");
-            _call.Dispose();
         }
 
         public bool IsPositionSizeOk(HObject image, out string message)
