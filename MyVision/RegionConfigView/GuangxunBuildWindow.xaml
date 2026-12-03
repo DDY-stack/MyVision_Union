@@ -1,0 +1,144 @@
+<Window x:Class="MyVision.RegionConfigView.GuangxunBuildWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="1050" Height="740" MinWidth="840" MinHeight="540" WindowStartupLocation="CenterOwner"
+        Closing="ClosingWindow" Closed="ClosedWindow">
+    <Window.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="9,3"/>
+            <Setter Property="Margin" Value="2"/>
+        </Style>
+        <Style TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="MinWidth" Value="34"/>
+        </Style>
+    </Window.Resources>
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid x:Name="Editor">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="350"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <WrapPanel>
+                        <Button Content="打开参考图" Click="PickReference"/>
+                        <Button x:Name="CurrentReferenceButton" Content="用当前区域作参考" Click="UseCurrent"/>
+                        <Button Content="适应窗口" Click="FitImage"/>
+                        <Button Content="放大" Click="ZoomIn"/>
+                        <Button Content="缩小" Click="ZoomOut"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="ReferenceName" Margin="2,3" Text="尚未选择参考图"/>
+                </StackPanel>
+                <StackPanel x:Name="TeachControls" DockPanel.Dock="Bottom">
+                    <WrapPanel Margin="0,6,0,0">
+                        <ComboBox x:Name="Role" Width="118" Margin="2" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="RoleChanged"/>
+                        <CheckBox x:Name="PolygonMode" Content="多边形" VerticalAlignment="Center" Margin="5" Click="DrawingModeChanged"/>
+                        <Button x:Name="FinishPolygonButton" Content="完成多边形" Click="FinishPolygon"/>
+                        <Button Content="撤销一步" Click="Undo"/>
+                        <Button Content="保存示教 JSON" Click="SaveTeaching"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="TeachHint" Margin="2,3"/>
+                    <TextBlock x:Name="AreaSummary" Margin="2,2"/>
+                </StackPanel>
+                <ScrollViewer x:Name="Viewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                              Background="#20242A" SizeChanged="ViewerResized">
+                    <Grid x:Name="ImageFrame" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          Width="1" Height="1" ClipToBounds="True">
+                        <Grid.LayoutTransform><ScaleTransform x:Name="ImageScale"/></Grid.LayoutTransform>
+                        <Image x:Name="Reference" Stretch="Fill"/>
+                        <Canvas x:Name="Drawing" Background="Transparent" Cursor="Cross"
+                                MouseLeftButtonDown="BeginDraw" MouseMove="MoveDraw" MouseLeftButtonUp="EndDraw"
+                                MouseRightButtonDown="FinishPolygon"/>
+                    </Grid>
+                </ScrollViewer>
+            </DockPanel>
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="0,0,6,0">
+                    <TextBlock x:Name="ProfileName" FontWeight="SemiBold" FontSize="16" Margin="0,2,0,6"/>
+                    <TextBlock x:Name="DataHint" Margin="0,0,0,8"/>
+                    <StackPanel x:Name="AnnotationPanel">
+                        <TextBlock Text="现有检测标注（JSON，可选）"/>
+                        <DockPanel><Button DockPanel.Dock="Right" Content="选择" Click="BrowseFile" Tag="annotation"/>
+                            <TextBox x:Name="AnnotationFile" ToolTip="留空使用左侧示教区域"/></DockPanel>
+                        <DockPanel x:Name="RoiLabelPanel">
+                            <TextBlock DockPanel.Dock="Left" Text="导入检测区标签" Width="116"/>
+                            <ComboBox x:Name="RoiLabel" IsEditable="True" Text="detect" Margin="2"/>
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="ConfigPanel">
+                        <TextBlock Text="现有工艺配置（JSON，可选）"/>
+                        <DockPanel><Button DockPanel.Dock="Right" Content="选择" Click="BrowseFile" Tag="config"/>
+                            <TextBox x:Name="ConfigFile"/></DockPanel>
+                    </StackPanel>
+                    <TextBlock Text="正常样本目录（OK）"/>
+                    <DockPanel><Button DockPanel.Dock="Right" Content="选择" Click="BrowseFolder" Tag="ok"/>
+                        <TextBox x:Name="OkDirectory"/></DockPanel>
+                    <StackPanel x:Name="NgPanel">
+                        <TextBlock Text="异常样本目录（NG，选填）"/>
+                        <DockPanel><Button DockPanel.Dock="Right" Content="选择" Click="BrowseFolder" Tag="ng"/>
+                            <TextBox x:Name="NgDirectory"/></DockPanel>
+                        <CheckBox x:Name="SamplesAreCropped" Content="样本已裁成模型输入部位" Margin="2,4"/>
+                    </StackPanel>
+                    <StackPanel x:Name="InsetPanel" Margin="0,5">
+                        <TextBlock Text="检测区向内收缩（px）"/>
+                        <UniformGrid Columns="4">
+                            <StackPanel><TextBlock Text="上"/><TextBox x:Name="InsetTop" Text="0"/></StackPanel>
+                            <StackPanel><TextBlock Text="下"/><TextBox x:Name="InsetBottom" Text="0"/></StackPanel>
+                            <StackPanel><TextBlock Text="左"/><TextBox x:Name="InsetLeft" Text="0"/></StackPanel>
+                            <StackPanel><TextBlock Text="右"/><TextBox x:Name="InsetRight" Text="0"/></StackPanel>
+                        </UniformGrid>
+                    </StackPanel>
+                    <StackPanel x:Name="PdPanel">
+                        <DockPanel><TextBlock DockPanel.Dock="Left" Text="波导口裁图边长（px）" Width="182"/><TextBox x:Name="PdSize" Text="180"/></DockPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="CocPanel" Margin="0,4">
+                        <DockPanel><TextBlock DockPanel.Dock="Left" Text="精修搜索半径（px）" Width="182"/><TextBox x:Name="Search" Text="100"/></DockPanel>
+                        <DockPanel><TextBlock DockPanel.Dock="Left" Text="精修匹配分下限" Width="182"/><TextBox x:Name="MatchScore" Text="0.55"/></DockPanel>
+                        <TextBlock Text="摆正裁图边距（上、下、左、右，px）"/>
+                        <UniformGrid Columns="4"><TextBox x:Name="MarginT" Text="120"/><TextBox x:Name="MarginB" Text="30"/>
+                            <TextBox x:Name="MarginL" Text="120"/><TextBox x:Name="MarginR" Text="120"/></UniformGrid>
+                    </StackPanel>
+                    <Expander x:Name="NetworkPanel" Header="特征网络和训练参数" Margin="0,5">
+                        <StackPanel>
+                            <TextBlock Text="留空沿用工艺配置或算法默认值。" Margin="0,3"/>
+                            <DockPanel><TextBlock DockPanel.Dock="Left" Text="特征骨干" Width="116"/>
+                                <ComboBox x:Name="Backbone" SelectedIndex="0" Margin="2">
+                                    <ComboBoxItem Content="沿用配置"/><ComboBoxItem Content="resnet18"/><ComboBoxItem Content="wide_resnet50_2"/>
+                                </ComboBox></DockPanel>
+                            <TextBlock Text="自选特征骨干（.safetensors 或 .onnx）"/>
+                            <DockPanel><Button DockPanel.Dock="Right" Content="选择" Click="BrowseFile" Tag="backbone"/>
+                                <TextBox x:Name="BackboneFile" ToolTip="留空使用部署目录内的骨干权重"/></DockPanel>
+                            <UniformGrid Columns="2"><StackPanel><TextBlock Text="输入高（px）"/><TextBox x:Name="InputHeight"/></StackPanel>
+                                <StackPanel><TextBlock Text="输入宽（px）"/><TextBox x:Name="InputWidth"/></StackPanel></UniformGrid>
+                            <DockPanel x:Name="FeaturesPanel"><TextBlock DockPanel.Dock="Left" Text="PaDiM 特征数" Width="168"/><TextBox x:Name="FeatureCount"/></DockPanel>
+                            <StackPanel x:Name="MemoryPanel">
+                                <DockPanel><TextBlock DockPanel.Dock="Left" Text="记忆库采样比例" Width="168"/><TextBox x:Name="BankRatio"/></DockPanel>
+                                <DockPanel><TextBlock DockPanel.Dock="Left" Text="记忆库最大样本数" Width="168"/><TextBox x:Name="BankSize"/></DockPanel>
+                                <DockPanel><TextBlock DockPanel.Dock="Left" Text="近邻数" Width="168"/><TextBox x:Name="Neighbors"/></DockPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+                    <TextBlock Text="保存到目录" Margin="0,8,0,0"/>
+                    <DockPanel><Button DockPanel.Dock="Right" Content="选择" Click="BrowseFolder" Tag="output"/>
+                        <TextBox x:Name="OutputParent"/></DockPanel>
+                    <TextBlock Text="新模型或模板名称"/><TextBox x:Name="OutputName"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <DockPanel Grid.Row="1" Margin="0,10,0,0">
+            <Button x:Name="StartButton" DockPanel.Dock="Right" Content="建立并应用" Click="StartBuild"/>
+            <StackPanel>
+                <ProgressBar x:Name="BusyBar" IsIndeterminate="True" Height="4" Visibility="Collapsed" Margin="0,3,12,3"/>
+                <TextBlock x:Name="Status" Margin="2,2,10,2"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

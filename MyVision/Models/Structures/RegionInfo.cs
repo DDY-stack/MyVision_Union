@@ -27,6 +27,7 @@ namespace MyVision.Models.Structures
     {
         public static IReadOnlyDictionary<int, string> ToolNames { get; } = new Dictionary<int, string>
         {
+            [0] = "图片采集",
             [1] = "模型推理",
             [2] = "模板匹配",
             [GoldWireInfo.ToolId] = "金线检测",
@@ -109,6 +110,41 @@ namespace MyVision.Models.Structures
         {
             get { return isRun; }
             set { SetProperty(ref isRun, value); }
+        }
+
+        private string saveFilePath = Path.Combine(AppContext.BaseDirectory, "SaveImages");
+        public string SaveFilePath
+        {
+            get => saveFilePath;
+            set => SetProperty(ref saveFilePath, value);
+        }
+
+        private bool isBMP = true;
+        public bool IsBMP
+        {
+            get => isBMP;
+            set => SetProperty(ref isBMP, value);
+        }
+
+        private bool isPNG;
+        public bool IsPNG
+        {
+            get => isPNG;
+            set => SetProperty(ref isPNG, value);
+        }
+
+        private bool isJPG;
+        public bool IsJPG
+        {
+            get => isJPG;
+            set => SetProperty(ref isJPG, value);
+        }
+
+        private bool isJPG100;
+        public bool IsJPG100
+        {
+            get => isJPG100;
+            set => SetProperty(ref isJPG100, value);
         }
 
         private DeepLearningInfo deepLearningInfo = new();
@@ -454,6 +490,56 @@ namespace MyVision.Models.Structures
             using (channels)
             using (var gray = new HTuple(Enumerable.Repeat(114, Math.Max(1, channels.I)).ToArray()))
                 HOperatorSet.PaintRegion(region, image, out painted, gray, "fill");
+        }
+
+        static readonly object SaveImagePartLock = new();
+
+        public void SaveImagePart(HObject imagePart, string imageID)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(SaveFilePath);
+            ArgumentException.ThrowIfNullOrWhiteSpace(imageID);
+            if (imagePart == null || !imagePart.IsInitialized())
+                throw new InvalidOperationException("图片采集区域图像无效。");
+
+            var (format, extension) = GetCaptureFormat();
+            string id = LocalizationCellInfo.SanitizeFolderName(imageID);
+            string date = DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+            string directory = Path.Combine(SaveFilePath, date, id);
+            string prefix = id + "_";
+            lock (SaveImagePartLock)
+            {
+                Directory.CreateDirectory(directory);
+                long highestNumber = 0;
+                foreach (string file in Directory.EnumerateFiles(directory))
+                {
+                    if (Path.GetExtension(file).ToLowerInvariant() is not (".bmp" or ".png" or ".jpg" or ".jpeg"))
+                        continue;
+                    string name = Path.GetFileNameWithoutExtension(file);
+                    if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                        && long.TryParse(name.AsSpan(prefix.Length), out long number))
+                        highestNumber = Math.Max(highestNumber, number);
+                }
+
+                string destination = Path.Combine(directory, $"{prefix}{checked(highestNumber + 1)}.{extension}");
+                string temporary = Path.Combine(directory, $".{Guid.NewGuid():N}.{extension}");
+                try
+                {
+                    HOperatorSet.WriteImage(imagePart, format, 114, temporary);
+                    File.Move(temporary, destination);
+                }
+                finally
+                {
+                    File.Delete(temporary);
+                }
+            }
+        }
+
+        (string format, string extension) GetCaptureFormat()
+        {
+            if (IsJPG100) return ("jpeg 100", "jpg");
+            if (IsJPG) return ("jpeg", "jpg");
+            if (IsPNG) return ("png", "png");
+            return ("bmp", "bmp");
         }
 
         public HObject UnionRegion(List<RoiInfo> rois)

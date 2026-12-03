@@ -221,6 +221,7 @@ namespace MyVision.RegionConfigViewModel
                 }
                 string view = RegionInfo.ModeIndex switch
                 {
+                    0 => "GetImageModeView",
                     1 => "DeepLearningModeView",
                     2 => "FindModelModeView",
                     GoldWireInfo.ToolId => "GoldWireView",

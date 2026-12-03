@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using MyVision.RegionConfigView;
 using MyVision.Models.Structures;
 using Prism.Commands;
 using Prism.Mvvm;
@@ -54,11 +55,11 @@ public sealed class GuangxunToolViewModel : BindableBase, INavigationAware
     }
     public IReadOnlyList<GuangxunParameterField> Parameters { get; private set; } = Array.Empty<GuangxunParameterField>();
     public string PackageLabel => mode switch { 9 => "差分模板目录", 10 => "元件模板（.npz）", _ => "训练模型目录" };
-    public string StudioLabel => mode is 7 or 8 ? "打开现场工具训练模型" : "打开现场工具建立模板";
+    public string BuildLabel => mode is 7 or 8 ? "训练模型…" : "建立模板…";
     public string PackageHint => mode switch
     {
-        7 => "选择训练生成的完整目录，含 padim.pt、配准参考和阈值文件。",
-        8 => "选择对应检测对象的模型目录，含 patchcore.pt、config.json 和 threshold.json。",
+        7 => "选择与工件匹配的模型目录，或用参考图和 OK 样本训练新模型。",
+        8 => "选择对应工件的模型目录，或使用正常样本训练；NG 样本可用于标定判定阈值。",
         9 => "选择含 template.png、align_ref.png、掩码和 params.json 的目录。参数留空时采用模板值。",
         10 when Profile == "AN1" => "路径留空使用内置 AN1。银胶检测需在所选模板旁提供同名 .silver.npz 标定文件。",
         _ => "选择与当前视图一致的元件模板；同名 .silver.npz 提供银胶标定。"
@@ -76,15 +77,13 @@ public sealed class GuangxunToolViewModel : BindableBase, INavigationAware
     public bool IsIdle { get => isIdle; private set => SetProperty(ref isIdle, value); }
     public string Status { get => status; private set => SetProperty(ref status, value); }
     public DelegateCommand BrowsePackageCmd { get; }
-    public DelegateCommand BrowsePythonCmd { get; }
-    public DelegateCommand OpenStudioCmd { get; }
+    public DelegateCommand BuildCmd { get; }
     public DelegateCommand TestCmd { get; }
 
     public GuangxunToolViewModel()
     {
         BrowsePackageCmd = new DelegateCommand(BrowsePackage);
-        BrowsePythonCmd = new DelegateCommand(BrowsePython);
-        OpenStudioCmd = new DelegateCommand(OpenStudio);
+        BuildCmd = new DelegateCommand(Build);
         TestCmd = new DelegateCommand(Test);
     }
 
@@ -133,22 +132,23 @@ public sealed class GuangxunToolViewModel : BindableBase, INavigationAware
         }
     }
 
-    void BrowsePython()
+    void Build()
     {
         if (Settings == null) return;
-        var dialog = new OpenFileDialog { Title = "选择算法环境的 Python 解释器", Filter = "Python 解释器 (python.exe)|python.exe|可执行文件 (*.exe)|*.exe" };
-        if (dialog.ShowDialog() == true) Settings.PythonPath = dialog.FileName;
-    }
-
-    void OpenStudio()
-    {
-        if (Settings == null) return;
+        if (Parameters.Any(field => field.Error.Length > 0)) { Status = "请先修正标出的参数。"; return; }
         try
         {
-            Settings.OpenStudio(mode, Profile);
-            Status = "现场工具已打开。完成建模后，回到这里选择生成的" + PackageLabel + "。";
+            var dialog = new GuangxunBuildWindow(mode, Profile, Settings, windowInfo?.MyImage)
+            {
+                Owner = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
+            };
+            if (dialog.ShowDialog() == true)
+            {
+                Settings.PackagePath = dialog.BuiltPath;
+                Status = "已选用新" + PackageLabel + "，可以试运行当前区域。";
+            }
         }
-        catch (Exception ex) { Status = "打开现场工具失败：" + ex.Message; }
+        catch (Exception ex) { Status = "建立模型或模板失败：" + ex.Message; }
     }
 
     async void Test()
@@ -236,7 +236,7 @@ public sealed class GuangxunToolViewModel : BindableBase, INavigationAware
         RaisePropertyChanged(nameof(PackageLabel));
         RaisePropertyChanged(nameof(PackageHint));
         RaisePropertyChanged(nameof(InputHint));
-        RaisePropertyChanged(nameof(StudioLabel));
+        RaisePropertyChanged(nameof(BuildLabel));
         BuildParameters();
     }
 

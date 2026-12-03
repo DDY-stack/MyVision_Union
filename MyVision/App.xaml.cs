@@ -32,6 +32,7 @@ namespace MyVision
             containerRegistry.RegisterForNavigation<BackupView>();
 
             //注册运行模式导航
+            containerRegistry.RegisterForNavigation<GetImageModeView, GetImageModeViewModel>();
             containerRegistry.RegisterForNavigation<DeepLearningModeView,DeepLearningModeViewModel>();
             containerRegistry.RegisterForNavigation<YoloView, YoloViewModel>();
             containerRegistry.RegisterForNavigation<PatchCoreView, PatchCoreViewModel>();

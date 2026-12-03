@@ -156,7 +156,8 @@ internal static class Program
                   "DeepLearningInfo": { "AlgorithmIndex": 2, "OnnxModel": { "$type": "EfficientAD", "AnomalyScore": 0.81 } } },
                 { "Name": "template", "ModeIndex": 2, "TemplateMatchingInfo": { "MinScore": 0.78 },
                   "DeepLearningInfo": { "AlgorithmIndex": 4, "OnnxModel": { "$type": "HrnetCurveHeatmap" } } },
-                { "Name": "capture", "ModeIndex": 0, "IsRun": true, "ImageId": ["A"] },
+                { "Name": "capture", "ModeIndex": 0, "IsRun": true, "ImageId": ["A"],
+                  "SaveFilePath": "custom-captures", "IsBMP": false, "IsPNG": false, "IsJPG": false, "IsJPG100": true },
                 { "Name": "script", "IsRun": false, "ModeIndex": 3 },
                 { "Name": "difference", "IsRun": true, "ModeIndex": 4 },
                 { "Name": "edge", "ModeIndex": 5, "IsRun": true,
@@ -184,11 +185,15 @@ internal static class Program
         var template = regions["template"];
         Require(template.ModeIndex == 2 && template.IsRun && template.TemplateMatchingInfo.MinScore == .78,
             "stale inactive edge parameters do not invalidate template matching");
-        foreach (string name in new[] { "capture", "script", "difference", "edge", "oldPose", "oldHrnet", "missingMode" })
+        var capture = regions["capture"];
+        Require(capture.ModeIndex == 0 && RegionInfo.ToolNames[0] == "图片采集" && capture.IsRun
+            && capture.ImageId.SequenceEqual(new[] { "A" }), "XDJ image capture keeps its tool ID and image routing");
+        Require(capture.SaveFilePath == "custom-captures" && capture.IsJPG100 && !capture.IsJPG && !capture.IsPNG && !capture.IsBMP,
+            "XDJ image capture retains the destination and JPEG 100 setting");
+        foreach (string name in new[] { "script", "difference", "edge", "oldPose", "oldHrnet", "missingMode" })
             Require(regions[name].ModeIndex == -1 && !RegionInfo.ToolNames.ContainsKey(regions[name].ModeIndex),
                 $"{name} stays unconfigured instead of running a different tool");
-        Require(regions["capture"].IsRun && regions["capture"].ImageId.SequenceEqual(new[] { "A" })
-            && !regions["script"].IsRun, "unsupported regions keep the routing and enabled settings needed for repair");
+        Require(!regions["script"].IsRun, "a disabled retired tool stays disabled");
     }
 
     static void CheckCommands()

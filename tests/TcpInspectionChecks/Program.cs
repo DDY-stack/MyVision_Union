@@ -139,6 +139,8 @@ internal static class Program
             cell.HalconWindowInfo.Regions.Remove(retired);
             region.IsRun = true;
             Expect(await Request(38, "station", positive), "0", "restored template-only recipe");
+            await CheckImageCapture(cell, folder.FullName, id => Request(38, id, positive),
+                () => Request(38, "station", negative));
             using (var post = new TcpClient())
             {
                 await post.ConnectAsync(IPAddress.Loopback, server.Port, token);
@@ -176,6 +178,61 @@ internal static class Program
             File.Delete(positive);
             File.Delete(negative);
             folder.Delete();
+        }
+    }
+
+    static async Task CheckImageCapture(LocalizationCellInfo cell, string folder, Func<string, Task<JsonElement>> inspect,
+        Func<Task<JsonElement>> inspectBlank)
+    {
+        string destination = Path.Combine(folder, "captures");
+        var capture = new RegionInfo { ModeIndex = 0, ImageId = new() { "capture" }, SaveFilePath = destination };
+        capture.RegionRois.Add(new RoiInfo(false, HDrawingObject.HDrawingObjectType.RECTANGLE1,
+            new List<double> { 45, 50, 84, 79 }, null));
+        capture.ReduceRois.Add(new RoiInfo(true, HDrawingObject.HDrawingObjectType.RECTANGLE1,
+            new List<double> { 4, 4, 7, 7 }, null));
+        cell.HalconWindowInfo.Regions.Add(capture);
+        try
+        {
+            Expect(await inspect("station"), "0", "capture ignores other image IDs");
+            Require(!Directory.Exists(destination), "No capture files for an unrelated ID");
+            Expect(await inspect("capture"), "0", "capture-only recipe");
+            string bmp = Directory.EnumerateFiles(destination, "capture_1.bmp", SearchOption.AllDirectories).Single();
+            var idDirectory = new FileInfo(bmp).Directory!;
+            Require(idDirectory.Name == "capture"
+                && DateTime.TryParseExact(idDirectory.Parent!.Name, "yyyyMMdd", null, System.Globalization.DateTimeStyles.None, out _),
+                "Capture directory contains the date followed by the image ID");
+            using (var saved = new HImage(bmp))
+            {
+                saved.GetImageSize(out int width, out int height);
+                Require(width == 30 && height == 40 && saved.GetGrayval(0, 0).I == 0
+                    && saved.GetGrayval(8, 8).I == 230 && saved.GetGrayval(5, 5).I == 114,
+                    "Capture saves the cropped input with the configured mask filled");
+            }
+            capture.IsBMP = false;
+            capture.IsPNG = true;
+            Expect(await inspect("capture"), "0", "PNG capture");
+            capture.IsPNG = false;
+            capture.IsJPG = true;
+            Expect(await inspect("capture"), "0", "JPEG capture");
+            capture.IsJPG = false;
+            capture.IsJPG100 = true;
+            Expect(await inspect("capture"), "0", "JPEG 100 capture");
+            Require(idDirectory.GetFiles().Select(f => f.Name).Order().SequenceEqual(
+                new[] { "capture_1.bmp", "capture_2.png", "capture_3.jpg", "capture_4.jpg" }),
+                "Capture numbering continues across file formats");
+            capture.IsRun = false;
+            Expect(await inspect("capture"), "1", "disabled image capture");
+            Require(idDirectory.GetFiles().Length == 4, "Disabled capture does not write an image");
+            capture.IsRun = true;
+            capture.ImageId.Add("station");
+            Expect(await inspectBlank(), "1", "successful capture with failing template");
+            Require(Directory.EnumerateFiles(destination, "station_1.jpg", SearchOption.AllDirectories).Any(),
+                "A failed template still allows capture for the same image ID");
+        }
+        finally
+        {
+            cell.HalconWindowInfo.Regions.Remove(capture);
+            if (Directory.Exists(destination)) Directory.Delete(destination, recursive: true);
         }
     }
 

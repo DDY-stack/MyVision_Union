@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows7.0</TargetFramework>
@@ -17,11 +17,13 @@
     <Content Include="Resource\MyV.ico" />
     <None Update="Assets\GoldWire\**\*.onnx;Assets\GoldWire\**\model_io.json"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Update="Assets\Guangxun\**\*.py;Assets\Guangxun\**\*.npz;Assets\Guangxun\**\requirements.txt"
+    <None Update="Assets\Guangxun\Templates\*.npz"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- Only offline training needs the vendor's ImageNet backbone cache. -->
-    <Content Include="..\资料\光讯软件_源码与EXE_20261201\app\model_cache\hf\**\*"
-             Link="Assets\Guangxun\studio\model_cache\hf\%(RecursiveDir)%(Filename)%(Extension)"
+    <Content Include="..\资料\光讯软件_源码与EXE_20261201\app\model_cache\hf\hub\models--timm--resnet18.a1_in1k\snapshots\491b427b45c94c7fb0e78b5474cc919aff584bbf\model.safetensors"
+             Link="Assets\Guangxun\Backbones\resnet18.safetensors"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\资料\光讯软件_源码与EXE_20261201\app\model_cache\hf\hub\models--timm--wide_resnet50_2.racm_in1k\snapshots\30f73aceaaa1911830a9795b83ab1908dba18719\model.safetensors"
+             Link="Assets\Guangxun\Backbones\wide_resnet50_2.safetensors"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
@@ -37,6 +39,9 @@
     <PackageReference Include="System.Management" Version="10.0.7" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="NativeAnomalyChecks" />
+    <InternalsVisibleTo Include="NativeGeometryChecks" />
+    <InternalsVisibleTo Include="GuangxunComponentChecks" />
     <InternalsVisibleTo Include="TcpInspectionChecks" />
     <InternalsVisibleTo Include="WorkPanelChecks" />
     <ProjectReference Include="..\MyLibrary0\MyLibrary0.csproj" />

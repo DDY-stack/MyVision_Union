@@ -313,7 +313,12 @@ namespace MyVision.Models.Structures
                         else
                             imagePart = regionInfo.GetImagePart(RunImage);
                     }
-                    if (guangxun)
+                    if (regionInfo.ModeIndex == 0)
+                    {
+                        regionInfo.SaveImagePart(imagePart, imageInfo.key);
+                        regionResults[regionInfo] = true;
+                    }
+                    else if (guangxun)
                     {
                         var result = regionInfo.GuangxunInfo.Inspect(regionInfo.ModeIndex, imagePart);
                         regionResults[regionInfo] = result.IsOk;
@@ -390,7 +395,7 @@ namespace MyVision.Models.Structures
                     regionResults[regionInfo] = false;
                     if (regionInfo.ModeIndex == GoldWireInfo.ToolId)
                         UiLog.Post($"{CellName} / {regionInfo.Name} 金线检测失败：{ex.Message}");
-                    else if (GuangxunToolInfo.Supports(regionInfo.ModeIndex))
+                    else if (regionInfo.ModeIndex == 0 || GuangxunToolInfo.Supports(regionInfo.ModeIndex))
                         UiLog.Post($"{CellName} / {regionInfo.Name} {RegionInfo.ToolNames[regionInfo.ModeIndex]}执行失败：{ex.Message}");
                 }
                 finally
@@ -614,7 +619,7 @@ namespace MyVision.Models.Structures
                                 overlay.Draw(canvas, row, column);
                         if (gxDraws != null)
                             foreach (var (result, row, column) in gxDraws)
-                                result.Draw(canvas, row, column);
+                                DrawGuangxunMarks(canvas, result, row, column);
                         var resultBox = allOk ? new Scalar(0, 255, 0) : new Scalar(0, 0, 255);
                         DrawBoxedText(canvas, okng, resultInset, resultInset, new Scalar(255, 255, 255), resultBox, resultScale, 2);
                         Cv2.ImWrite(filePath, canvas);
@@ -773,6 +778,31 @@ namespace MyVision.Models.Structures
             return fullFolderPath;
         }
 
+        // Export uses the application's existing BGR canvas. HALCON rasterizes each outline.
+        static void DrawGuangxunMarks(Mat target, GuangxunInspectionResult result, int rowOffset, int colOffset)
+        {
+            foreach (var (points,label) in result.Marks)
+            {
+                var closed=points.Append(points[0]).ToArray();
+                using var rows=new HTuple(closed.Select(p=>p.Y+rowOffset).ToArray());
+                using var cols=new HTuple(closed.Select(p=>p.X+colOffset).ToArray());
+                HOperatorSet.GenContourPolygonXld(out var contour,rows,cols);
+                using var ownContour=contour;
+                HOperatorSet.GenRegionContourXld(contour,out var margin,"margin");
+                using var ownMargin=margin;
+                HOperatorSet.DilationCircle(margin,out var thick,1.5);
+                using var ownThick=thick;
+                HOperatorSet.ClipRegion(thick,out var visible,0,0,target.Rows-1,target.Cols-1);
+                using var ownVisible=visible;
+                HOperatorSet.GetRegionRuns(visible,out var lines,out var first,out var last);
+                using (lines) using (first) using (last)
+                    for (int i=0;i<lines.Length;i++)
+                        for (int x=first[i].I;x<=last[i].I;x++) target.Set(lines[i].I,x,new OpenCvSharp.Vec3b(0,0,255));
+                DrawBoxedText(target,label.Length==0?"NG":label,(int)cols[0].D,(int)rows[0].D,
+                    OpenCvSharp.Scalar.White,OpenCvSharp.Scalar.Red,.5,1);
+            }
+        }
+
         static void DrawRegionOutline(Mat canvas, HObject region, Scalar color)
         {
             if (canvas == null || canvas.Empty() || region == null || !region.IsInitialized())
@@ -906,13 +936,13 @@ namespace MyVision.Models.Structures
             return new Scalar(b, g, r);
         }
 
-        static string SanitizeFolderName(string name)
+        internal static string SanitizeFolderName(string name)
         {
             if (string.IsNullOrWhiteSpace(name))
                 return "_";
 
             var invalid = Path.GetInvalidFileNameChars();
-            var sanitized = new string(name.Trim().Select(c => invalid.Contains(c) ? '_' : c).ToArray());
+            var sanitized = new string(name.Trim().Select(c => invalid.Contains(c) ? '_' : c).ToArray()).TrimEnd('.', ' ');
             return string.IsNullOrWhiteSpace(sanitized) ? "_" : sanitized;
         }
     }

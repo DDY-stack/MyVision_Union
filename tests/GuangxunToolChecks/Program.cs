@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Threading;
 using HalconDotNet;
@@ -30,7 +31,7 @@ internal sealed class CheckApp : MyVision.App
                 var region = Program.CheckNavigation(Container, scratch.FullName);
                 try { Program.CheckProduction(region, scratch.FullName); }
                 finally { region.DisposeInspectionModels(); }
-                Console.WriteLine("PASS four region tools, recipe editing and copy, Python worker, production OK/NG and overlay.");
+                Console.WriteLine("PASS four region tools, native recipe builder, recipe editing and copy, production OK/NG and overlay.");
                 Shutdown(0);
             }
             catch (Exception ex) { Console.Error.WriteLine(ex); Shutdown(1); }
@@ -81,7 +82,8 @@ internal static class Program
         try
         {
             ShowOffscreen(dialog);
-            cfg.OnDialogOpened(new DialogParameters { { "RegionInfo", region }, { "Image", null }, { "PreviewStatus", "" } });
+            using var reference = new HImage("byte", 160, 120);
+            cfg.OnDialogOpened(new DialogParameters { { "RegionInfo", region }, { "Image", reference }, { "PreviewStatus", "" } });
             foreach (var (mode, profile, options) in new[] { (7, "tia", 2), (8, "pd", 5), (9, "guiguang_diff", 1), (10, "AN2", 5) })
             {
                 region.ModeIndex = mode;
@@ -106,6 +108,7 @@ internal static class Program
                 }
                 if (mode == 9)
                     Require(editor.Parameters.Count == 5, "All template difference controls visible");
+                CheckBuildDialog(editor, mode, output);
             }
             region.ModeIndex = 9;
             var saved = JsonSerializer.Deserialize<RegionInfo>(RegionCopyService.Capture(region));
@@ -120,6 +123,51 @@ internal static class Program
             return saved;
         }
         finally { dialog.Close(); region.DisposeInspectionModels(); }
+    }
+
+    static void CheckBuildDialog(GuangxunToolViewModel editor, int mode, string output)
+    {
+        Exception failed = null;
+        var dispatcher = Application.Current.Dispatcher;
+        var timeout = Stopwatch.StartNew();
+        var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        dispatcher.BeginInvoke(() =>
+        {
+            var builder = Application.Current.Windows.OfType<GuangxunBuildWindow>().Single();
+            try
+            {
+                T Field<T>(string name) where T : FrameworkElement => (T)builder.FindName(name);
+                Require(Field<FrameworkElement>("NetworkPanel").IsVisible == (mode is 7 or 8), "Training settings match active algorithm");
+                Require(Field<FrameworkElement>("PdPanel").IsVisible == (mode == 8), "PD setup accepts reference and registration boxes");
+                if (mode != 9) { builder.Close(); return; }
+                Field<Button>("CurrentReferenceButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Require(Field<TextBlock>("ReferenceName").Text.Contains("160 × 120"), "Use current ROI as reference");
+                File.WriteAllText(Path.Combine(output, "示教.json"), """
+                    {"imageWidth":160,"imageHeight":120,"shapes":[{"label":"detect","shape_type":"polygon","points":[[10,10],[145,10],[145,105],[10,105]]}]}
+                    """);
+                Field<TextBox>("AnnotationFile").Text = Path.Combine(output, "示教.json");
+                Field<TextBox>("OutputParent").Text = output;
+                Field<TextBox>("OutputName").Text = "原生窗口模板";
+                watch.Tick += (_, _) =>
+                {
+                    if (!builder.IsVisible) { watch.Stop(); return; }
+                    if (Field<Button>("StartButton").IsEnabled || timeout.Elapsed.TotalSeconds > 60)
+                    {
+                        failed = new Exception("Native template builder failed: " + Field<TextBlock>("Status").Text);
+                        watch.Stop(); builder.Close();
+                    }
+                };
+                watch.Start();
+                Field<Button>("StartButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            catch (Exception ex) { failed = ex; watch.Stop(); builder.Close(); }
+        }, DispatcherPriority.ApplicationIdle);
+        editor.BuildCmd.Execute();
+        watch.Stop();
+        if (failed != null) throw failed;
+        if (mode == 9)
+            Require(editor.Settings.PackagePath == Path.Combine(output, "原生窗口模板") &&
+                File.Exists(Path.Combine(editor.Settings.PackagePath, "template.png")), "Build button creates and selects a native difference package");
     }
 
     public static void CheckProduction(RegionInfo region, string output)
@@ -179,7 +227,7 @@ internal static class Program
                     .Any(col => { var pixel = overlay.At<Vec3b>(row, col); return pixel.Item2 > pixel.Item0 + 65 && pixel.Item2 > pixel.Item1 + 65; })),
                 "Saved defect outline overlaps the injected defect in full-image coordinates");
             region.GuangxunInfo.MinArea = 2000;
-            Require(Run(ng), "Changing the area threshold updates the running worker");
+            Require(Run(ng), "Changing the area threshold updates the active native model");
             region.GuangxunInfo.PackagePath = Path.Combine(package, "不存在");
             Require(!Run(ok), "Missing package must fail the production region");
         }
