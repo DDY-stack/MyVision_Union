@@ -99,10 +99,15 @@ internal static class GxRegistration
         var first = Features(smallSrc); using var r1 = first.Row; using var c1 = first.Col;
         var second = Features(smallDst); using var r2 = second.Row; using var c2 = second.Col;
         if (Math.Min(r1.Length, r2.Length) < minInliers) throw new InvalidDataException("配准失败，参考图或采集图的角点数量不足。");
+        // 搜索窗口必须是有意义的量级：允许整幅图的位移会让灰度匹配退化，
+        // 上千个点各自匹配到"长得一样"的另一颗元件上，内点反而塌到个位数。
+        // 上限压到 100：重复元件多的板（如 AN1）在 110 附近会突然塌陷到个位数。
+        var (scaledW, scaledH) = Size(smallSrc);
+        int tolerance = (int)Math.Clamp(.05 * Math.Min(scaledW, scaledH), 40, 100);
         HTuple Estimate(HTuple rotation)
         {
             HOperatorSet.ProjMatchPointsRansac(smallSrc, smallDst, r1, c1, r2, c2, "ncc", 11, 0, 0,
-                (int)(scale * Math.Max(h, rh)), (int)(scale * Math.Max(w, rw)), rotation, .72, "normalized_dlt", 2, 23,
+                tolerance, tolerance, rotation, .72, "normalized_dlt", 2, 23,
                 out var matrix, out var matched1, out var matched2);
             using (matrix) using (matched1) using (matched2)
             {
@@ -123,30 +128,94 @@ internal static class GxRegistration
                     if (cells < 4 || area.D < .08 * sw * sh || !(cross.All(v => v > 0) || cross.All(v => v < 0)))
                         throw new InvalidDataException("配准内点分布不足或投影形状无效。");
                 }
-                using var down = new HTuple(new double[] { scale, 0, (scale - 1) / 2, 0, scale, (scale - 1) / 2, 0, 0, 1 });
-                using var up = Inverse(down); using var scaled = Product(matrix, down);
-                return Product(up, scaled);
+                return new HTuple(matrix.DArr);
             }
         }
-        using var upright = new HTuple(0.0);
-        try { return Estimate(upright); }
-        catch (Exception firstFailure) when (firstFailure is HalconException or InvalidDataException)
+        // 内点够只是必要条件：重复元件多的板（AN1 全是同型号电容电阻）会让 RANSAC 收敛到
+        // 一个"自洽但错位"的解，甚至把放反的板按 0° 匹配上。对齐后的相关性才是判据。
+        double Coherence(HTuple matrix)
         {
-            // Existing board packages may contain a rectified anchor and a tilted camera view.
-            using var angles = new HTuple(new[] { -Math.PI / 4, Math.PI / 4 });
-            try { return Estimate(angles); }
-            catch (Exception ex) when (ex is HalconException or InvalidDataException)
-            { throw new InvalidDataException("HALCON 特征配准失败：" + ex.Message, ex); }
+            var (dw, dh) = Size(smallDst);
+            using var aligned = Warp(smallSrc, matrix, dw, dh);
+            // byte 图像直接相乘会饱和到 255，统计量完全失真（NCC 会跑到 ±1 之外）。
+            HOperatorSet.ConvertImageType(aligned, out var realA, "real"); using var ownA = realA;
+            HOperatorSet.ConvertImageType(smallDst, out var realR, "real"); using var ownR = realR;
+            HOperatorSet.Intensity(realA, realA, out var ma, out var da);
+            HOperatorSet.Intensity(realR, realR, out var mr, out var dr);
+            using (ma) using (da) using (mr) using (dr)
+            {
+                if (da.D < 1e-6 || dr.D < 1e-6) return double.NegativeInfinity;
+                HOperatorSet.MultImage(realA, realR, out var rough, 1, 0);
+                using var product = rough;
+                HOperatorSet.Intensity(product, product, out var mp, out var dp);
+                using (mp) using (dp) return (mp.D - ma.D * mr.D) / (da.D * dr.D);
+            }
+        }
+        // 参考图与实拍图出自同一台相机、同一工位，两者之间只可能是近似相似变换（旋转+均匀缩放+平移）。
+        // 重复元件误配的典型症状就是出现强各向异性或剪切，这里直接判死。
+        static bool Similarity(HTuple matrix)
+        {
+            var a = matrix.DArr;
+            double det = a[0] * a[4] - a[1] * a[3];
+            double norm = (a[0] * a[0] + a[1] * a[1] + a[3] * a[3] + a[4] * a[4]) / 2;
+            if (norm < 1e-9) return false;
+            double ratio = det / norm;
+            return ratio > .85 && ratio < 1.15;
+        }
+        HTuple best = null; double bestScore = double.NegativeInfinity; Exception failure = null;
+        foreach (var rotation in new[]
+        {
+            new HTuple(0.0),
+            new HTuple(new[] { -Math.PI / 4, Math.PI / 4 }),
+            // 工件放反时整板与参考图成 180°，0°/±45° 都覆盖不到这个区间。
+            new HTuple(new[] { Math.PI * 3 / 4, Math.PI * 5 / 4 })
+        })
+        {
+            try
+            {
+                var matrix = Estimate(rotation);
+                if (!Similarity(matrix))
+                {
+                    matrix.Dispose();
+                    throw new InvalidDataException("配准变换畸变（强各向异性），判为误配。");
+                }
+                double score = Coherence(matrix);
+                if (score > bestScore) { best?.Dispose(); bestScore = score; best = matrix; }
+                else matrix.Dispose();
+                if (bestScore >= CoherenceFloor) break;
+            }
+            catch (Exception ex) when (ex is HalconException or InvalidDataException) { failure = ex; }
+            finally { rotation.Dispose(); }
+        }
+        if (best == null || bestScore < CoherenceFloor)
+        {
+            string message = best != null
+                ? $"HALCON 特征配准失败：对齐一致性仅 {bestScore:F2}，变换不可信。"
+                : "HALCON 特征配准失败：" + (failure?.Message ?? "无可用解。");
+            best?.Dispose();
+            throw new InvalidDataException(message, failure);
+        }
+        using (best)
+        {
+            using var down = new HTuple(new double[] { scale, 0, (scale - 1) / 2, 0, scale, (scale - 1) / 2, 0, 0, 1 });
+            using var up = Inverse(down); using var scaled = Product(best, down);
+            return Product(up, scaled);
         }
     }
 
+    // 对齐后两图的结构相关下限：正确解通常在 .7 以上，错位解在 .1 以下。
+    const double CoherenceFloor = .35;
+
     static (HTuple Row, HTuple Col) Features(HObject image)
     {
-        HOperatorSet.PointsHarris(image, .8, 2, .04, 5, out var rows, out var cols);
-        if (rows.Length <= 1400) return (rows, cols);
+        // Lepetit 点具有旋转与光照不变性，适合参考图与实拍图之间的宽基线配准；
+        // Harris 只在小位移下稳定，实测同一工件只平移几像素时内点也只有个位数。
+        HOperatorSet.PointsLepetit(image, 5, 5, 15, 30, "interpolation", out var rows, out var cols);
+        const int limit = 5000;
+        if (rows.Length <= limit) return (rows, cols);
         using (rows) using (cols)
         {
-            var indices = Enumerable.Range(0, 1400).Select(i => (int)((long)i * rows.Length / 1400)).ToArray();
+            var indices = Enumerable.Range(0, limit).Select(i => (int)((long)i * rows.Length / limit)).ToArray();
             return (new HTuple(indices.Select(i => rows[i].D).ToArray()), new HTuple(indices.Select(i => cols[i].D).ToArray()));
         }
     }
