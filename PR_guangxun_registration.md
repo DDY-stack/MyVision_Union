@@ -89,6 +89,28 @@ return ratio > .85 && ratio < 1.15;
 
 原有 0° 与 ±45° 两级，覆盖不到工件放反（180°）的情况。现改为三级，每个分支成功后再过上面两道校验，取 `Coherence` 最高者。若首个分支即达标（绝大多数情况）会立即 `break`，不产生额外开销。
 
+### 5. 对板面元件（`BMDIANQIYUANJIAN` / AN1 系列）的专门说明
+
+板面元件是**唯一**以 `requireBoardSupport: true`、`minInliers: 10` 调用本方法的路径（`NativeComponentBack.MatchBack`），因此有三点与其它工具不同，审查时请单独看：
+
+**a) 报错文案的由来**
+
+只有这条路径会额外做三项分布检查（4×4 网格覆盖 ≥ 4 格、内点凸包面积 ≥ 8% 画面、投影四角同向）。所以它报的是「配准内点分布不足或投影形状无效」，而不是别的工具那句「配准内点 N，要求至少 12」。三项检查本身**未改动**。
+
+**b) 粗配准的缩放上限不同**
+
+```csharp
+double scale = Math.Min(1, (requireBoardSupport ? 1946d : 1200d) / Math.Max(...));
+```
+
+板面元件按 1946 px 上限缩放，其它工具 1200 px。AN1 缩放到 1472×1946，也正因为分辨率更高、板上同型号元件又多，搜索窗口给成整幅图时退化得最厉害——这是 AN1 报错的直接原因，也是第 2 条改动（窗口夹到 100）对它最关键的原因。
+
+**c) `Match()` 之后还有一次全分辨率精修**
+
+`MatchBack` 以本方法的返回值作初值，再做 35×35 patch、±6 px 搜索、5×6 网格的相关性精修（需 ≥ 8 个点且覆盖 ≥ 4 格才采用；否则回落到粗配准结果）。所以本次粗配准的变化会经由初值传导到最终变换；若精修不达标，行为与改动前一致（回落粗配准，不报错）。
+
+> 另注：板面元件的参考图来自模型包 `.npz` 里的 `reference` 键（内嵌 PNG，已矫正的锚定图），不是独立 bmp 文件。
+
 ## 四、影响面
 
 `GxRegistration` 为 `internal`，全项目只有以下 3 个文件调用 `Match()`：
@@ -96,12 +118,13 @@ return ratio > .85 && ratio < 1.15;
 | 调用方 | 对应工具 / 工件 |
 |---|---|
 | `GxPartGeometry.cs` | PaDiM / PatchCore —— `tia`、`pd`、`cocjiban` |
-| `NativeComponentBack.cs` | 板面元件 —— `AN1/AN2/AN3`、`DIANQIYUANJIAN*` |
+| `NativeComponentBack.cs` | 板面元件（**反面视图**）—— `BMDIANQIYUANJIAN*`，即 AN1/AN2/AN3 |
 | `NativeDifferenceModel.cs` | 差分 —— `guiguang_diff` |
 
 **不受影响的部分**（已逐一核对）：
 
 - **金线检测**：走 ONNX 分割/随机森林 + OpenCvSharp `Mat`（`GoldWireInspectionResult`、`GoldWireViewModel`），不引用 `Models.Guangxun` 下任何类型，不使用 HALCON 特征配准。
+- **板面元件的正面视图**：`NativeComponentModel` 里按 `view.StartsWith("DIANQIYUANJIAN")` 分流，正面走 `MatchFront()` 自己的分块相关，**不调用** `Match()`；只有反面（`BMDIANQIYUANJIAN*`）走 `MatchBack → Match()`。
 - **隔离器 `geliqi`、透镜 `toujing`**：在 `GxPartGeometry` 中走非配准分支，不调用 `Match()`。
 - 其它 HALCON 工具函数（`Warp` / `Map` / `Product` / `Corners` / `Gray` / `Size`）**均未改动**。
 
@@ -112,7 +135,7 @@ return ratio > .85 && ratio < 1.15;
 | 用例 | 结果 | 耗时 | 备注 |
 |---|---|---|---|
 | TIA 实拍 ×3 | 3/3 通过 | 146~166 ms | 缩放 1.00、旋转 ≈0° |
-| AN1 实拍 ×2（board=True） | 2/2 通过 | 182~193 ms | 缩放 1.00、旋转 ≈0° |
+| AN1 实拍 ×2（`board=True`，含分布检查） | 2/2 通过 | 182~193 ms | 缩放 1.00、旋转 ≈0°；参考图取自模型包 `.npz` 的 `reference` 键，与软件内一致 |
 | PD 实拍 ×5 | 4/5 通过 | 50~80 ms | 被拒 1 张为图本身难配（SIFT 亦仅 15 内点） |
 | 参考图旋转 180°（模拟放反） | 正确拒绝 | — | 不再静默给出错误对齐 |
 
@@ -130,7 +153,7 @@ return ratio > .85 && ratio < 1.15;
 
 1. **PD 仍有 1 张配不上**（`11.10_2_PD1`），原版同样失败，SIFT 也只能取到 15 个内点，判断为图像本身与参考图差异过大，不是本次改动引入。
 2. **失败场景耗时变长**：三个旋转分支都失败时需要约 1.7 s，原版约 1.4 s。成功场景基本持平。
-3. **配准结果会变**：由于特征点与搜索窗口都变了，已经建模/验收过的工件的分数与缺陷框位置可能有细微变化。这一点无法在代码层完全避免，建议现场用确认过的 OK/NG 图复跑核对一次。
+3. **配准结果会变**：由于特征点与搜索窗口都变了，已经建模/验收过的工件的分数与缺陷框位置可能有细微变化。这一点无法在代码层完全避免，建议现场用确认过的 OK/NG 图复跑核对一次。**板面元件要额外注意**：它的最终变换由本次粗配准结果作为初值、再经二次全分辨率精修得到，粗配准变化会传导过去，建议按 OK/NG 板各取几张复跑。
 4. `CoherenceFloor = .35` 与 `Similarity` 的 0.85~1.15 是**经验阈值**，在现有 8 类工件上留有余量（正确解 0.73~0.91，错解 ≤0.16），但换镜头/换工位后建议重新核对。
 
 ## 七、给审查者的检查清单
@@ -142,6 +165,7 @@ return ratio > .85 && ratio < 1.15;
 - [ ] 分级重试里的 `break` 条件（`bestScore >= CoherenceFloor`）是否会让更优的分支被跳过，是否可接受
 - [ ] `Similarity()` 中 `a[0]..a[4]` 的索引假设（HALCON `HomMat2D` 行优先、作用于 `(Row, Column)`）是否正确
 - [ ] 搜索窗口上限 100 对更大靶面/更高分辨率相机是否仍然够用（当前按 `0.05 × 最短边` 且夹在 40~100）
+- [ ] 板面元件的三项分布检查（`requireBoardSupport` 分支）本次未改动，新增的 `Similarity` / `Coherence` 与之串联是否会出现"都过严"的组合
 - [ ] `Match()` 是纯函数式使用、无静态可变状态，多工位并发调用是否安全
 
 ## 八、如何复现验证
